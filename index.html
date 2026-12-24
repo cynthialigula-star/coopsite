@@ -1,0 +1,215 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CoopSite | Deriv Trading</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090d16;color:#eef2ff;font-family:Arial,sans-serif}
+header{padding:20px;background:#111827;border-bottom:1px solid #263248}
+.brand{font-size:25px;font-weight:bold;color:#60a5fa}
+.sub{color:#94a3b8;font-size:12px;margin-top:5px}
+main{padding:16px;max-width:1100px;margin:auto}
+.panel{background:#111827;border:1px solid #273449;border-radius:12px;padding:16px;margin-bottom:15px}
+h2{font-size:17px;margin:0 0 13px}
+h3{font-size:14px;color:#93c5fd}
+input,select{background:#090d16;color:white;border:1px solid #344256;padding:12px;border-radius:8px;width:100%;margin:6px 0}
+button{background:#2563eb;color:white;border:0;border-radius:8px;padding:12px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+.row{display:flex;gap:9px;flex-wrap:wrap}
+.row>*{flex:1}
+.status{font-size:13px;color:#fbbf24;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.market{background:#0b1220;padding:13px;border-radius:9px;border:1px solid #29364b}
+.market strong{display:block;font-size:14px}
+.price{font-size:19px;color:#60a5fa;margin-top:8px}
+.muted{color:#94a3b8;font-size:12px}
+.module{padding:13px;background:#0b1220;border-radius:9px;margin:8px 0}
+footer{text-align:center;color:#64748b;padding:25px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">COOPSITE</div>
+ <div class="sub">DERIV SYNTHETIC INDICES TRADING PLATFORM</div>
+</header>
+
+<main>
+ <section class="panel">
+  <h2>Deriv API Connection</h2>
+  <label class="muted">Deriv Application ID</label>
+  <input id="appId" placeholder="Enter your Deriv App ID">
+  <div class="row">
+   <button id="connect">Connect to Deriv</button>
+   <button id="disconnect" disabled>Disconnect</button>
+  </div>
+  <div id="status" class="status">Not connected</div>
+ </section>
+
+ <section class="panel">
+  <h2>Live Synthetic Indices</h2>
+  <p class="muted">Connect to load available synthetic markets from Deriv.</p>
+  <input id="search" placeholder="Search synthetic indices...">
+  <div id="markets" class="grid">
+   <div class="muted">Waiting for connection...</div>
+  </div>
+ </section>
+
+ <section class="panel">
+  <h2>Selected Market</h2>
+  <div id="selected">No market selected</div>
+  <div class="muted">Live tick updates appear here after selecting a market.</div>
+ </section>
+
+ <section class="panel">
+  <h2>Trading Workspace</h2>
+  <div class="module">
+   <h3>Manual Trader</h3>
+   <p class="muted">Manual contract controls will be added after API authorization.</p>
+  </div>
+  <div class="module">
+   <h3>Bulk Trader</h3>
+   <p class="muted">Multi-contract execution module.</p>
+  </div>
+  <div class="module">
+   <h3>Market Analyzer</h3>
+   <p class="muted">Market analysis and digit statistics module.</p>
+  </div>
+  <div class="module">
+   <h3>AI Market Scanner</h3>
+   <p class="muted">Market scanning and signal evaluation module.</p>
+  </div>
+  <div class="module">
+   <h3>Automated Trading Bot</h3>
+   <p class="muted">Strategy-based automated trading module.</p>
+  </div>
+  <div class="module">
+   <h3>Cooper Matches Bot</h3>
+   <p class="muted">Dedicated Matches analysis and prediction-based execution module.</p>
+  </div>
+ </section>
+ <footer>CoopSite • Independent trading interface • Trading involves risk</footer>
+</main>
+
+<script>
+let socket=null;
+let symbols=[];
+let selectedSymbol=null;
+let tickSubscription=null;
+
+const statusBox=document.getElementById("status");
+const marketsBox=document.getElementById("markets");
+const selectedBox=document.getElementById("selected");
+
+function status(message,color="#fbbf24"){
+ statusBox.textContent=message;
+ statusBox.style.color=color;
+}
+
+function send(data){
+ if(socket && socket.readyState===WebSocket.OPEN){
+  socket.send(JSON.stringify(data));
+ }
+}
+
+document.getElementById("connect").onclick=()=>{
+ const appId=document.getElementById("appId").value.trim();
+ if(!/^\d+$/.test(appId)){
+  status("Enter a valid numeric Deriv App ID.");
+  return;
+ }
+ if(socket) socket.close();
+
+ status("Connecting...");
+ socket=new WebSocket(
+  "wss://ws.derivws.com/websockets/v3?app_id="+encodeURIComponent(appId)
+ );
+
+ socket.onopen=()=>{
+  status("Connected. Loading synthetic markets...","#4ade80");
+  document.getElementById("connect").disabled=true;
+  document.getElementById("disconnect").disabled=false;
+  send({active_symbols:"brief",product_type:"basic"});
+ };
+
+ socket.onmessage=(event)=>{
+  const data=JSON.parse(event.data);
+
+  if(data.error){
+   status("Deriv error: "+data.error.message,"#f87171");
+   return;
+  }
+
+  if(data.msg_type==="active_symbols"){
+   symbols=data.active_symbols.filter(s=>
+    s.market==="synthetic_index"
+   );
+   renderMarkets();
+   status("Connected • "+symbols.length+" synthetic markets loaded","#4ade80");
+  }
+
+  if(data.msg_type==="tick"){
+   const quote=data.tick.quote;
+   selectedBox.innerHTML=
+    "<strong>"+selectedSymbol.display_name+"</strong>"+
+    '<div class="price">'+quote+'</div>'+
+    '<div class="muted">Live market price</div>';
+  }
+ };
+
+ socket.onerror=()=>{
+  status("Connection error. Check your App ID and internet.","#f87171");
+ };
+
+ socket.onclose=()=>{
+  status("Disconnected");
+  document.getElementById("connect").disabled=false;
+  document.getElementById("disconnect").disabled=true;
+ };
+};
+
+function renderMarkets(){
+ const query=document.getElementById("search").value.toLowerCase();
+ const filtered=symbols.filter(s=>
+  (s.display_name+" "+s.symbol).toLowerCase().includes(query)
+ );
+ marketsBox.innerHTML="";
+ if(!filtered.length){
+  marketsBox.textContent="No matching markets found.";
+  return;
+ }
+ filtered.forEach(s=>{
+  const card=document.createElement("div");
+  card.className="market";
+  const name=document.createElement("strong");
+  name.textContent=s.display_name;
+  const code=document.createElement("div");
+  code.className="muted";
+  code.textContent=s.symbol;
+  const btn=document.createElement("button");
+  btn.textContent="View Live Price";
+  btn.style.marginTop="10px";
+  btn.onclick=()=>selectMarket(s);
+  card.append(name,code,btn);
+  marketsBox.appendChild(card);
+ });
+}
+
+function selectMarket(s){
+ if(tickSubscription) send({forget:tickSubscription});
+ selectedSymbol=s;
+ selectedBox.textContent="Loading "+s.display_name+"...";
+ send({ticks:s.symbol,subscribe:1});
+}
+
+document.getElementById("search").addEventListener("input",renderMarkets);
+
+document.getElementById("disconnect").onclick=()=>{
+ if(socket) socket.close();
+};
+
+</script>
+</body>
+</html>
