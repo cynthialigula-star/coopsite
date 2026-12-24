@@ -776,9 +776,8 @@
 
       try {
         const ws = new WebSocket(
-          "wss://ws.derivws.com/websockets/v3?app_id=" +
-          encodeURIComponent(appId)
-        );
+  "wss://api.derivws.com/trading/v1/options/ws/public"
+);
 
         socket = ws;
 
