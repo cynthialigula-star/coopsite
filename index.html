@@ -2,1065 +2,421 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#080b12">
-  <title>CoopSite | Deriv Trading Platform</title>
-
-  <style>
-    :root {
-      --bg: #080b12;
-      --panel: #111722;
-      --panel2: #151e2b;
-      --border: #263244;
-      --text: #f4f7fb;
-      --muted: #8996a9;
-      --green: #19d69b;
-      --red: #ff6174;
-      --blue: #6d9cff;
-      --gold: #e8bd63;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: Arial, Helvetica, sans-serif;
-      min-height: 100vh;
-    }
-
-    button, input {
-      font: inherit;
-    }
-
-    button {
-      cursor: pointer;
-    }
-
-    .app {
-      width: min(1450px, 100%);
-      margin: auto;
-      padding: 22px;
-    }
-
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 15px;
-      flex-wrap: wrap;
-      margin-bottom: 28px;
-    }
-
-    .brand {
-      font-size: 25px;
-      font-weight: 800;
-      letter-spacing: 1px;
-    }
-
-    .brand span {
-      color: var(--green);
-    }
-
-    .subtitle {
-      color: var(--muted);
-      font-size: 12px;
-      margin-top: 5px;
-    }
-
-    .status {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--muted);
-      font-size: 13px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      padding: 11px 14px;
-      border-radius: 10px;
-    }
-
-    .dot {
-      width: 8px;
-      height: 8px;
-      background: var(--red);
-      border-radius: 50%;
-    }
-
-    .dot.online {
-      background: var(--green);
-      box-shadow: 0 0 10px var(--green);
-    }
-
-    .section-title {
-      font-size: 17px;
-      font-weight: 700;
-      margin-bottom: 15px;
-    }
-
-    .connection {
-      background: linear-gradient(120deg, #142333, #111722);
-      border: 1px solid var(--border);
-      border-radius: 15px;
-      padding: 20px;
-      margin-bottom: 22px;
-    }
-
-    .connection p {
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.6;
-      margin: 8px 0 15px;
-    }
-
-    .connect-row {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    input {
-      background: #080e18;
-      color: white;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 12px;
-      outline: none;
-      min-width: 0;
-    }
-
-    input:focus {
-      border-color: var(--blue);
-    }
-
-    #appId {
-      flex: 1;
-      min-width: 180px;
-    }
-
-    .btn {
-      border: 0;
-      border-radius: 9px;
-      padding: 12px 18px;
-      font-weight: 700;
-      color: #06130f;
-      background: var(--green);
-    }
-
-    .btn:disabled {
-      opacity: .5;
-      cursor: not-allowed;
-    }
-
-    .btn.secondary {
-      background: #26364d;
-      color: white;
-    }
-
-    .btn.danger {
-      background: #512632;
-      color: white;
-    }
-
-    .message {
-      margin-top: 12px;
-      font-size: 13px;
-      color: var(--muted);
-      min-height: 17px;
-    }
-
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 13px;
-      margin-bottom: 25px;
-    }
-
-    .stat {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      padding: 17px;
-      border-radius: 12px;
-    }
-
-    .stat small {
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .stat strong {
-      display: block;
-      font-size: 22px;
-      margin-top: 9px;
-    }
-
-    .main-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.5fr) minmax(280px, .8fr);
-      gap: 18px;
-      margin-bottom: 25px;
-    }
-
-    .panel {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      min-width: 0;
-    }
-
-    .market-tools {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 15px;
-    }
-
-    #marketSearch {
-      width: 100%;
-    }
-
-    .market-list {
-      max-height: 390px;
-      overflow-y: auto;
-    }
-
-    .market-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 13px 10px;
-      border-bottom: 1px solid var(--border);
-      cursor: pointer;
-      border-radius: 7px;
-    }
-
-    .market-item:hover,
-    .market-item.active {
-      background: var(--panel2);
-    }
-
-    .market-name {
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    .market-symbol {
-      color: var(--muted);
-      font-size: 11px;
-      margin-top: 5px;
-    }
-
-    .market-price {
-      font-size: 13px;
-      font-weight: 700;
-      text-align: right;
-    }
-
-    .selected-name {
-      font-size: 19px;
-      font-weight: 700;
-      margin: 12px 0 5px;
-    }
-
-    .selected-symbol {
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .price {
-      font-size: 32px;
-      font-weight: 800;
-      margin: 25px 0 10px;
-      overflow-wrap: anywhere;
-    }
-
-    .price-note {
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .tick-info {
-      margin-top: 25px;
-      border-top: 1px solid var(--border);
-      padding-top: 15px;
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.8;
-    }
-
-    .modules {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 15px;
-    }
-
-    .module {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 19px;
-      min-height: 175px;
-    }
-
-    .module-icon {
-      font-size: 23px;
-      margin-bottom: 14px;
-    }
-
-    .module h3 {
-      font-size: 15px;
-      margin-bottom: 9px;
-    }
-
-    .module p {
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.6;
-      margin-bottom: 15px;
-    }
-
-    .module button {
-      background: #202d40;
-      color: white;
-      border: 1px solid #34445b;
-      border-radius: 7px;
-      padding: 9px 12px;
-      font-size: 12px;
-    }
-
-    .module button:hover {
-      border-color: var(--green);
-    }
-
-    .warning {
-      margin-top: 25px;
-      padding: 15px;
-      border: 1px solid #5a4930;
-      background: #211c15;
-      border-radius: 10px;
-      color: #d9c49d;
-      font-size: 12px;
-      line-height: 1.7;
-    }
-
-    footer {
-      color: var(--muted);
-      text-align: center;
-      font-size: 11px;
-      padding: 25px 0 5px;
-    }
-
-    @media (max-width: 850px) {
-      .main-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .modules {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-
-    @media (max-width: 560px) {
-      .app {
-        padding: 14px;
-      }
-
-      .stats {
-        grid-template-columns: repeat(2, 1fr);
-      }
-
-      .modules {
-        grid-template-columns: 1fr;
-      }
-
-      .brand {
-        font-size: 22px;
-      }
-
-      .connect-row .btn {
-        width: 100%;
-      }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090b10">
+<title>CoopSite | Deriv Trading Terminal</title>
+<style>
+:root {
+  --bg:#090b10;--panel:#11151e;--panel2:#171d28;--line:#252d3b;
+  --text:#f4f6fb;--muted:#929bad;--green:#28d89a;--red:#ff647c;
+  --gold:#d9b56d;--blue:#76a9ff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif}
+button,input{font:inherit}
+button{cursor:pointer}
+.topbar{height:68px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 5%;background:#0c0f16;position:sticky;top:0;z-index:5}
+.brand{font-size:21px;font-weight:800;letter-spacing:1px}
+.brand span{color:var(--gold)}
+.status{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--red)}
+.dot.on{background:var(--green);box-shadow:0 0 10px var(--green)}
+main{max-width:1250px;margin:auto;padding:28px 5% 60px}
+.hero{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:25px}
+.eyebrow{color:var(--gold);font-size:11px;letter-spacing:2px;font-weight:bold}
+h1{font-size:30px;margin:9px 0}
+.sub{color:var(--muted);font-size:13px;line-height:1.6}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:11px 16px;border-radius:8px;font-weight:bold}
+.btn.primary{background:var(--gold);border-color:var(--gold);color:#17130b}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:18px;min-width:0}
+.card h3{font-size:14px;margin:0 0 12px}
+.metric{font-size:24px;font-weight:bold;margin:8px 0}
+.small{font-size:12px;color:var(--muted)}
+.section{margin-top:28px}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:13px}
+.section-head h2{font-size:18px;margin:0}
+.market-layout{display:grid;grid-template-columns:1fr 1.15fr;gap:14px}
+.market-list{max-height:470px;overflow:auto;margin-top:12px}
+.market-row{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;gap:10px;background:transparent;color:var(--text);border:0;border-bottom:1px solid var(--line);padding:13px 5px}
+.market-row.active{background:#1b2635;border-radius:7px;padding-left:10px}
+.market-row strong{font-size:13px}
+.market-row small{display:block;color:var(--muted);margin-top:4px;font-size:11px}
+.market-row .arrow{color:var(--gold)}
+.search{width:100%;padding:12px;background:#0b0e15;border:1px solid var(--line);border-radius:8px;color:white;outline:none}
+.search:focus{border-color:var(--gold)}
+.price{font-size:32px;font-weight:bold;overflow-wrap:anywhere;margin:20px 0 5px}
+.tick-log{height:160px;overflow:auto;margin-top:15px;border-top:1px solid var(--line);padding-top:8px}
+.tick{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #202735;font-size:12px}
+.module{min-height:135px}
+.module .tag{display:inline-block;margin-top:12px;color:var(--gold);font-size:10px;letter-spacing:1px}
+.module p{font-size:12px;color:var(--muted);line-height:1.5}
+.notice{border:1px solid #594a2c;background:#211c13;color:#e7d3a8;padding:13px;border-radius:9px;font-size:12px;line-height:1.6;margin-top:18px}
+.error{color:var(--red);font-size:12px;line-height:1.5;margin-top:10px;overflow-wrap:anywhere}
+.success{color:var(--green)}
+footer{border-top:1px solid var(--line);padding:20px 5%;color:var(--muted);font-size:11px;text-align:center}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.market-layout{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}}
+@media(max-width:480px){main{padding:22px 4% 45px}.grid{grid-template-columns:1fr 1fr;gap:9px}.card{padding:13px}.metric{font-size:20px}h1{font-size:25px}.topbar{padding:0 4%}.brand{font-size:18px}}
+</style>
 </head>
-
 <body>
-  <div class="app">
+<header class="topbar">
+  <div class="brand">COOP<span>SITE</span></div>
+  <div class="status"><span class="dot" id="statusDot"></span><span id="connectionStatus">Disconnected</span></div>
+</header>
 
-    <header>
-      <div>
-        <div class="brand">COOP<span>SITE</span></div>
-        <div class="subtitle">DERIV TRADING PLATFORM</div>
-      </div>
+<main>
+  <section class="hero">
+    <div>
+      <div class="eyebrow">DERIV MARKET TERMINAL</div>
+      <h1>Trading Dashboard</h1>
+      <div class="sub">Synthetic Indices market monitor and trading workspace.</div>
+    </div>
+    <button class="btn primary" id="connectBtn">Connect to Deriv</button>
+  </section>
 
-      <div class="status">
-        <span class="dot" id="statusDot"></span>
-        <span id="connectionStatus">Disconnected</span>
-      </div>
-    </header>
+  <section class="grid">
+    <div class="card">
+      <div class="small">CONNECTION</div>
+      <div class="metric" id="connectionMetric">Offline</div>
+      <div class="small" id="connectionDetail">Waiting for connection</div>
+    </div>
+    <div class="card">
+      <div class="small">AVAILABLE SYNTHETIC MARKETS</div>
+      <div class="metric" id="marketCount">—</div>
+      <div class="small">Loaded from Deriv</div>
+    </div>
+    <div class="card">
+      <div class="small">SELECTED MARKET</div>
+      <div class="metric" id="selectedMarketMetric">—</div>
+      <div class="small" id="selectedMarketName">Choose a market below</div>
+    </div>
+  </section>
 
-    <section class="connection">
-      <div class="section-title">Deriv Market Connection</div>
-      <p>
-        Connect to Deriv to receive live public Synthetic Indices market data.
-        Enter your registered Deriv API application ID.
-      </p>
-
-      <div class="connect-row">
-        <input
-          id="appId"
-          type="text"
-          inputmode="numeric"
-          placeholder="Enter your Deriv App ID"
-          autocomplete="off"
-        >
-        <button class="btn" id="connectBtn">Connect</button>
-        <button class="btn danger" id="disconnectBtn">Disconnect</button>
-      </div>
-
-      <div class="message" id="connectionMessage">
-        Waiting for connection.
-      </div>
-    </section>
-
-    <section class="stats">
-      <div class="stat">
-        <small>Connection</small>
-        <strong id="statConnection">Offline</strong>
-      </div>
-
-      <div class="stat">
-        <small>Available Markets</small>
-        <strong id="statMarkets">0</strong>
-      </div>
-
-      <div class="stat">
-        <small>Selected Market</small>
-        <strong id="statSelected">None</strong>
-      </div>
-
-      <div class="stat">
-        <small>Latest Tick</small>
-        <strong id="statTick">--</strong>
-      </div>
-    </section>
-
-    <div class="main-grid">
-
-      <section class="panel">
-        <div class="section-title">Synthetic Indices Markets</div>
-
-        <div class="market-tools">
-          <input
-            id="marketSearch"
-            type="search"
-            placeholder="Search Synthetic Indices..."
-          >
-        </div>
-
+  <section class="section">
+    <div class="section-head">
+      <h2>Live Synthetic Indices</h2>
+      <span class="small" id="marketUpdate">Not loaded</span>
+    </div>
+    <div class="market-layout">
+      <div class="card">
+        <input class="search" id="marketSearch" type="search" placeholder="Search markets...">
         <div class="market-list" id="marketList">
-          <p class="message">Connect to load available markets.</p>
+          <div class="small" style="padding:15px 3px">Connect to Deriv to load markets.</div>
         </div>
-      </section>
-
-      <section class="panel">
-        <div class="section-title">Live Market Monitor</div>
-
-        <div class="selected-name" id="selectedName">
-          No market selected
-        </div>
-
-        <div class="selected-symbol" id="selectedSymbol">
-          Select a market from the list.
-        </div>
-
-        <div class="price" id="livePrice">--</div>
-
-        <div class="price-note">Latest received market price</div>
-
-        <div class="tick-info">
-          <div>Last tick time: <span id="tickTime">--</span></div>
-          <div>Last digit: <span id="lastDigit">--</span></div>
-          <div>Market data: <span id="dataStatus">Not connected</span></div>
-        </div>
-      </section>
-
-    </div>
-
-    <section>
-      <div class="section-title">CoopSite Trading Modules</div>
-
-      <div class="modules">
-
-        <article class="module">
-          <div class="module-icon">📊</div>
-          <h3>Market Analyzer</h3>
-          <p>
-            Dedicated area for market data, price history,
-            indicators and technical analysis.
-          </p>
-          <button data-module="Market Analyzer">Open Analyzer</button>
-        </article>
-
-        <article class="module">
-          <div class="module-icon">🤖</div>
-          <h3>AI Market Scanner</h3>
-          <p>
-            Dedicated scanner area for identifying and displaying
-            potential market setups.
-          </p>
-          <button data-module="AI Market Scanner">Open Scanner</button>
-        </article>
-
-        <article class="module">
-          <div class="module-icon">🎯</div>
-          <h3>Manual Trader</h3>
-          <p>
-            Dedicated interface for manually selecting a market,
-            contract type and trade settings.
-          </p>
-          <button data-module="Manual Trader">Open Manual Trader</button>
-        </article>
-
-        <article class="module">
-          <div class="module-icon">⚡</div>
-          <h3>Bulk Trader</h3>
-          <p>
-            Dedicated workspace for configuring multiple trades,
-            limits and execution controls.
-          </p>
-          <button data-module="Bulk Trader">Open Bulk Trader</button>
-        </article>
-
-        <article class="module">
-          <div class="module-icon">🚀</div>
-          <h3>Automated Trading Bot</h3>
-          <p>
-            Dedicated workspace for automated strategies,
-            risk limits and trade monitoring.
-          </p>
-          <button data-module="Automated Trading Bot">Open Bot</button>
-        </article>
-
-        <article class="module">
-          <div class="module-icon">🔢</div>
-          <h3>Cooper Matches Bot</h3>
-          <p>
-            A separate Matches-only bot workspace for digit analysis,
-            predictions and strict entry conditions.
-          </p>
-          <button data-module="Cooper Matches Bot">Open Matches Bot</button>
-        </article>
-
       </div>
-    </section>
-
-    <div class="warning">
-      <strong>Important:</strong> This version connects to public Deriv
-      market data only. It does not log in to a trading account, purchase
-      contracts, or execute automated trades. Those functions require
-      separate authenticated API integration, testing and risk controls.
-      Never enter your Deriv password or API token into this page.
+      <div class="card">
+        <div class="small">LIVE MARKET PRICE</div>
+        <h3 id="detailName" style="margin-top:10px">No market selected</h3>
+        <div class="price" id="livePrice">—</div>
+        <div class="small" id="priceTime">Select a market to subscribe to live ticks.</div>
+        <div class="tick-log" id="tickLog">
+          <div class="small">Live tick history will appear here.</div>
+        </div>
+        <div class="error" id="marketError" role="alert"></div>
+      </div>
     </div>
+  </section>
 
-    <footer>
-      COOPSITE · DERIV MARKET PLATFORM · FOUNDATION VERSION
-    </footer>
+  <section class="section">
+    <div class="section-head"><h2>Trading Workspace</h2><span class="small">Development modules</span></div>
+    <div class="grid">
+      <div class="card module"><h3>Market Analyzer</h3><p>Market data analysis and technical indicators.</p><span class="tag">NOT ACTIVE YET</span></div>
+      <div class="card module"><h3>AI Market Scanner</h3><p>Scan available Synthetic Indices for configured trading conditions.</p><span class="tag">NOT ACTIVE YET</span></div>
+      <div class="card module"><h3>Manual Trader</h3><p>Manual contract controls with confirmation and risk settings.</p><span class="tag">NOT ACTIVE YET</span></div>
+      <div class="card module"><h3>Bulk Trader</h3><p>Controlled multi-contract execution with trade limits.</p><span class="tag">NOT ACTIVE YET</span></div>
+      <div class="card module"><h3>Automated Trading Bot</h3><p>Strategy execution with stop conditions and risk controls.</p><span class="tag">NOT ACTIVE YET</span></div>
+      <div class="card module"><h3>Cooper Matches Bot</h3><p>Dedicated digit-contract analysis and strict entry rules.</p><span class="tag">NOT ACTIVE YET</span></div>
+      <div class="card module"><h3>Rise &amp; Fall Bot</h3><p>EMA 20/50, pullback and RSI strategy module.</p><span class="tag">NOT ACTIVE YET</span></div>
+    </div>
+  </section>
 
+  <div class="notice">
+    <strong>Market-data mode:</strong> This page connects to Deriv's public market-data service. It does not log into a trading account, read balances, or place trades. Trading modules remain inactive until secure account authentication and execution are implemented and tested.
   </div>
+</main>
 
-  <script>
-    "use strict";
+<footer>CoopSite · Independent market-data interface · Not an official Deriv product</footer>
 
-    const $ = (id) => document.getElementById(id);
+<script>
+(() => {
+  "use strict";
 
-    let socket = null;
-    let requestCounter = 1;
-    let pendingRequests = new Map();
-    let markets = [];
-    let selectedMarket = null;
-    let tickSubscriptionId = null;
-    let connected = false;
-    let connectionGeneration = 0;
+  const PUBLIC_WS_URL = "wss://api.derivws.com/trading/v1/options/ws/public";
 
-    const elements = {
-      appId: $("appId"),
-      connectBtn: $("connectBtn"),
-      disconnectBtn: $("disconnectBtn"),
-      statusDot: $("statusDot"),
-      connectionStatus: $("connectionStatus"),
-      connectionMessage: $("connectionMessage"),
-      marketSearch: $("marketSearch"),
-      marketList: $("marketList"),
-      selectedName: $("selectedName"),
-      selectedSymbol: $("selectedSymbol"),
-      livePrice: $("livePrice"),
-      tickTime: $("tickTime"),
-      lastDigit: $("lastDigit"),
-      dataStatus: $("dataStatus"),
-      statConnection: $("statConnection"),
-      statMarkets: $("statMarkets"),
-      statSelected: $("statSelected"),
-      statTick: $("statTick")
+  const el = id => document.getElementById(id);
+  const state = {
+    ws: null,
+    markets: [],
+    selected: null,
+    tickSubscription: null,
+    requestId: 10,
+    reconnectTimer: null,
+    manuallyClosed: false,
+    connectionAttempt: 0
+  };
+
+  function setStatus(label, online, detail) {
+    el("connectionStatus").textContent = label;
+    el("connectionMetric").textContent = online ? "Online" : label;
+    el("connectionDetail").textContent = detail || "";
+    el("statusDot").classList.toggle("on", Boolean(online));
+  }
+
+  function showError(message) {
+    el("marketError").textContent = message || "";
+  }
+
+  function send(payload) {
+    if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+      throw new Error("The Deriv connection is not open.");
+    }
+    state.ws.send(JSON.stringify(payload));
+  }
+
+  function connect() {
+    state.manuallyClosed = false;
+    clearTimeout(state.reconnectTimer);
+
+    if (state.ws && (
+      state.ws.readyState === WebSocket.OPEN ||
+      state.ws.readyState === WebSocket.CONNECTING
+    )) {
+      state.ws.close();
+    }
+
+    showError("");
+    state.markets = [];
+    state.selected = null;
+    state.tickSubscription = null;
+    renderMarkets();
+    el("livePrice").textContent = "—";
+    el("detailName").textContent = "No market selected";
+    el("marketCount").textContent = "—";
+    el("selectedMarketMetric").textContent = "—";
+    el("selectedMarketName").textContent = "Choose a market below";
+
+    const attempt = ++state.connectionAttempt;
+    setStatus("Connecting", false, "Opening public market-data connection...");
+
+    let ws;
+    try {
+      ws = new WebSocket(PUBLIC_WS_URL);
+    } catch (error) {
+      setStatus("Connection error", false, "Could not create WebSocket.");
+      showError(error.message || "WebSocket could not be created.");
+      return;
+    }
+
+    state.ws = ws;
+
+    ws.onopen = () => {
+      if (attempt !== state.connectionAttempt) return;
+      setStatus("Connected", true, "Connected to Deriv public market data.");
+      try {
+        send({
+          active_symbols: "brief",
+          req_id: 1
+        });
+      } catch (error) {
+        showError(error.message);
+      }
     };
 
-    function setStatus(isConnected, message) {
-      connected = isConnected;
-
-      elements.statusDot.classList.toggle("online", isConnected);
-      elements.connectionStatus.textContent =
-        isConnected ? "Connected" : "Disconnected";
-
-      elements.statConnection.textContent =
-        isConnected ? "Online" : "Offline";
-
-      if (message) {
-        elements.connectionMessage.textContent = message;
-      }
-    }
-
-    function showError(message) {
-      elements.connectionMessage.textContent = message;
-      elements.connectionMessage.style.color = "var(--red)";
-    }
-
-    function showMessage(message) {
-      elements.connectionMessage.textContent = message;
-      elements.connectionMessage.style.color = "var(--muted)";
-    }
-
-    function clearPendingRequests(message) {
-      for (const [id, request] of pendingRequests) {
-        clearTimeout(request.timer);
-        request.reject(new Error(message));
-        pendingRequests.delete(id);
-      }
-    }
-
-    function sendRequest(payload, generation) {
-      return new Promise((resolve, reject) => {
-        if (
-          !socket ||
-          socket.readyState !== WebSocket.OPEN ||
-          generation !== connectionGeneration
-        ) {
-          reject(new Error("Connection is not available."));
-          return;
-        }
-
-        const reqId = requestCounter++;
-        payload.req_id = reqId;
-
-        const timer = setTimeout(() => {
-          pendingRequests.delete(reqId);
-          reject(new Error("Deriv request timed out."));
-        }, 15000);
-
-        pendingRequests.set(reqId, {
-          resolve,
-          reject,
-          timer
-        });
-
-        try {
-          socket.send(JSON.stringify(payload));
-        } catch (error) {
-          clearTimeout(timer);
-          pendingRequests.delete(reqId);
-          reject(error);
-        }
-      });
-    }
-
-    function handleMessage(event, generation) {
-      if (generation !== connectionGeneration) return;
-
+    ws.onmessage = event => {
+      if (attempt !== state.connectionAttempt) return;
       let data;
-
       try {
         data = JSON.parse(event.data);
       } catch {
+        showError("Received an unreadable response from Deriv.");
         return;
       }
+      handleMessage(data);
+    };
 
-      if (data.req_id && pendingRequests.has(data.req_id)) {
-        const request = pendingRequests.get(data.req_id);
+    ws.onerror = () => {
+      if (attempt !== state.connectionAttempt) return;
+      showError("WebSocket error. Check your internet connection and try again.");
+    };
 
-        clearTimeout(request.timer);
-        pendingRequests.delete(data.req_id);
-
-        if (data.error) {
-          request.reject(new Error(data.error.message));
-        } else {
-          request.resolve(data);
-        }
+    ws.onclose = event => {
+      if (attempt !== state.connectionAttempt) return;
+      setStatus("Disconnected", false, "Connection closed. You can reconnect.");
+      if (event.code && event.code !== 1000) {
+        showError("Connection closed by server. Close code: " + event.code);
       }
-
-      if (data.error) {
-        showError(data.error.message);
-        return;
-      }
-
-      if (data.msg_type === "tick") {
-        handleTick(data);
-      }
-    }
-
-    function closeConnection() {
-      connectionGeneration++;
-      const oldSocket = socket;
-      socket = null;
-
-      if (oldSocket) {
-        oldSocket.onopen = null;
-        oldSocket.onmessage = null;
-        oldSocket.onerror = null;
-        oldSocket.onclose = null;
-
-        if (oldSocket.readyState === WebSocket.OPEN) {
-          try {
-            oldSocket.close();
-          } catch {}
-        } else if (
-          oldSocket.readyState === WebSocket.CONNECTING
-        ) {
-          try {
-            oldSocket.close();
-          } catch {}
-        }
-      }
-
-      clearPendingRequests("Connection closed.");
-
-      tickSubscriptionId = null;
-      selectedMarket = null;
-      markets = [];
-
-      elements.marketList.innerHTML =
-        '<p class="message">Connect to load available markets.</p>';
-
-      elements.selectedName.textContent = "No market selected";
-      elements.selectedSymbol.textContent =
-        "Select a market from the list.";
-      elements.livePrice.textContent = "--";
-      elements.tickTime.textContent = "--";
-      elements.lastDigit.textContent = "--";
-      elements.dataStatus.textContent = "Not connected";
-      elements.statMarkets.textContent = "0";
-      elements.statSelected.textContent = "None";
-      elements.statTick.textContent = "--";
-
-      setStatus(false, "Disconnected.");
-    }
-
-    async function connect() {
-      const appId = elements.appId.value.trim();
-
-      if (!/^[a-zA-Z0-9]+$/.test(appId)) {
-        showError("Enter a valid numeric Deriv App ID.");
-        return;
-      }
-
-      closeConnection();
-
-      const generation = connectionGeneration;
-
-      showMessage("Connecting to Deriv...");
-      elements.connectBtn.disabled = true;
-
-      try {
-        const ws = new WebSocket(
-  "wss://api.derivws.com/trading/v1/options/ws/public"
-);
-
-        socket = ws;
-
-        ws.onopen = async () => {
-          if (generation !== connectionGeneration) return;
-
-          setStatus(true, "Connected. Loading Synthetic Indices...");
-          elements.dataStatus.textContent = "Connected";
-
-          try {
-            const response = await sendRequest({
-              active_symbols: "brief",
-            }, generation);
-
-            if (generation !== connectionGeneration) return;
-
-            if (!Array.isArray(response.active_symbols)) {
-              throw new Error("No market list was returned.");
-            }
-
-            markets = response.active_symbols.filter((market) =>
-              market.market === "synthetic_index" &&
-              market.is_trading_suspended !== 1
-            );
-
-            markets.sort((a, b) =>
-              a.display_name.localeCompare(b.display_name)
-            );
-
-            elements.statMarkets.textContent = markets.length;
-
-            renderMarkets();
-
-            if (markets.length > 0) {
-              selectMarket(markets[0]);
-              showMessage(
-                "Connected. Synthetic Indices loaded successfully."
-              );
-            } else {
-              showMessage(
-                "Connected, but no Synthetic Indices were returned."
-              );
-            }
-
-          } catch (error) {
-            if (generation === connectionGeneration) {
-              showError(error.message);
-            }
-          } finally {
-            if (generation === connectionGeneration) {
-              elements.connectBtn.disabled = false;
-            }
+      if (!state.manuallyClosed) {
+        state.reconnectTimer = setTimeout(() => {
+          if (!state.manuallyClosed && attempt === state.connectionAttempt) {
+            connect();
           }
-        };
-
-        ws.onmessage = (event) => {
-          handleMessage(event, generation);
-        };
-
-        ws.onerror = () => {
-          if (generation === connectionGeneration) {
-            showError("WebSocket connection error.");
-          }
-        };
-
-        ws.onclose = () => {
-          if (generation !== connectionGeneration) return;
-
-          socket = null;
-          tickSubscriptionId = null;
-          clearPendingRequests("Connection closed.");
-
-          setStatus(false, "Connection closed.");
-          elements.dataStatus.textContent = "Disconnected";
-          elements.connectBtn.disabled = false;
-        };
-
-      } catch (error) {
-        if (generation === connectionGeneration) {
-          showError(error.message);
-          elements.connectBtn.disabled = false;
-        }
+        }, 5000);
+        el("connectionDetail").textContent = "Retrying in 5 seconds...";
       }
+    };
+  }
+
+  function handleMessage(data) {
+    if (data.error) {
+      const message = data.error.message || data.error.code || "Unknown Deriv API error";
+      showError(message);
+      return;
     }
 
-    function escapeHTML(value) {
-      return String(value).replace(/[&<>"']/g, (character) => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
-      })[character]);
-    }
+    if (data.msg_type === "active_symbols") {
+      const list = Array.isArray(data.active_symbols) ? data.active_symbols : [];
+      state.markets = list
+        .filter(item => item && item.market === "synthetic_index" && item.underlying_symbol)
+        .sort((a, b) => String(a.underlying_symbol_name || a.underlying_symbol)
+          .localeCompare(String(b.underlying_symbol_name || b.underlying_symbol)));
 
-    function renderMarkets() {
-      const search = elements.marketSearch.value
-        .trim()
-        .toLowerCase();
-
-      const filtered = markets.filter((market) =>
-        market.display_name.toLowerCase().includes(search) ||
-        market.symbol.toLowerCase().includes(search)
-      );
-
-      if (!filtered.length) {
-        elements.marketList.innerHTML =
-          '<p class="message">No matching markets found.</p>';
-        return;
-      }
-
-      elements.marketList.innerHTML = filtered.map((market) => {
-        const active =
-          selectedMarket &&
-          selectedMarket.symbol === market.symbol;
-
-        const price = market.latestPrice || "--";
-
-        return `
-          <div class="market-item ${active ? "active" : ""}"
-               data-symbol="${escapeHTML(market.symbol)}">
-            <div>
-              <div class="market-name">
-                ${escapeHTML(market.display_name)}
-              </div>
-              <div class="market-symbol">
-                ${escapeHTML(market.symbol)}
-              </div>
-            </div>
-            <div class="market-price">${escapeHTML(price)}</div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function forgetTickSubscription(generation) {
-      const oldSubscription = tickSubscriptionId;
-      tickSubscriptionId = null;
-
-      if (
-        oldSubscription &&
-        socket &&
-        socket.readyState === WebSocket.OPEN &&
-        generation === connectionGeneration
-      ) {
-        socket.send(JSON.stringify({
-          forget: oldSubscription
-        }));
-      }
-    }
-
-    async function selectMarket(market) {
-      if (!connected || !socket || !market) return;
-
-      const generation = connectionGeneration;
-
-      forgetTickSubscription(generation);
-
-      selectedMarket = market;
-
-      elements.selectedName.textContent = market.display_name;
-      elements.selectedSymbol.textContent = market.symbol;
-      elements.livePrice.textContent = "--";
-      elements.tickTime.textContent = "--";
-      elements.lastDigit.textContent = "--";
-      elements.statSelected.textContent = market.display_name;
-
+      el("marketCount").textContent = String(state.markets.length);
+      el("marketUpdate").textContent = "Updated " + new Date().toLocaleTimeString();
       renderMarkets();
 
-      elements.dataStatus.textContent = "Subscribing...";
-
-      try {
-        const response = await sendRequest({
-          ticks: market.symbol,
-          subscribe: 1
-        }, generation);
-
-        if (
-          generation !== connectionGeneration ||
-          !selectedMarket ||
-          selectedMarket.symbol !== market.symbol
-        ) {
-          if (response.subscription?.id) {
-            socket?.send(JSON.stringify({
-              forget: response.subscription.id
-            }));
-          }
-          return;
-        }
-
-        if (response.subscription?.id) {
-          tickSubscriptionId = response.subscription.id;
-        }
-
-        if (response.tick) {
-          handleTick(response);
-        }
-
-        elements.dataStatus.textContent = "Receiving live ticks";
-
-      } catch (error) {
-        if (generation === connectionGeneration) {
-          elements.dataStatus.textContent = "Subscription failed";
-          showError(error.message);
-        }
+      if (state.markets.length > 0) {
+        selectMarket(state.markets[0].underlying_symbol);
+      } else {
+        showError("Deriv returned no active Synthetic Indices.");
       }
+      return;
     }
 
-    function handleTick(data) {
-      if (!data.tick || !selectedMarket) return;
-
+    if (data.msg_type === "tick" && data.tick) {
       const tick = data.tick;
       const quote = Number(tick.quote);
-
       if (!Number.isFinite(quote)) return;
 
-      const precision = Number.isInteger(tick.pip_size)
-        ? tick.pip_size
-        : 2;
+      const symbol = tick.underlying_symbol || tick.symbol || state.selected;
+      if (symbol !== state.selected) return;
 
-      const formattedPrice = quote.toFixed(precision);
+      const digits = state.markets.find(m => m.underlying_symbol === state.selected);
+      const precision = digits && Number.isInteger(digits.pip_size)
+        ? 2
+        : (digits && Number.isFinite(Number(digits.pip_size))
+          ? Math.max(0, Math.min(8, Math.round(-Math.log10(Number(digits.pip_size)))))
+          : 4);
 
-      selectedMarket.latestPrice = formattedPrice;
+      el("livePrice").textContent = quote.toFixed(precision);
+      el("priceTime").textContent = "Last tick: " +
+        (tick.epoch ? new Date(Number(tick.epoch) * 1000).toLocaleTimeString() : new Date().toLocaleTimeString());
 
-      elements.livePrice.textContent = formattedPrice;
+      addTick(quote, tick.epoch);
+    }
+  }
 
-      const digits = formattedPrice.replace(/\D/g, "");
-      elements.lastDigit.textContent =
-        digits.length ? digits[digits.length - 1] : "--";
+  function renderMarkets() {
+    const query = el("marketSearch").value.trim().toLowerCase();
+    const filtered = state.markets.filter(m => {
+      const name = String(m.underlying_symbol_name || "").toLowerCase();
+      const symbol = String(m.underlying_symbol || "").toLowerCase();
+      return name.includes(query) || symbol.includes(query);
+    });
 
-      const tickDate = new Date(tick.epoch * 1000);
+    const container = el("marketList");
+    container.replaceChildren();
 
-      elements.tickTime.textContent =
-        tickDate.toLocaleTimeString();
-
-      elements.statTick.textContent =
-        tickDate.toLocaleTimeString();
-
-      elements.dataStatus.textContent = "Live";
-      renderMarkets();
+    if (!filtered.length) {
+      const empty = document.createElement("div");
+      empty.className = "small";
+      empty.style.padding = "15px 3px";
+      empty.textContent = state.markets.length ? "No matching markets." : "Connect to Deriv to load markets.";
+      container.appendChild(empty);
+      return;
     }
 
-    elements.connectBtn.addEventListener("click", connect);
+    filtered.forEach(market => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "market-row" +
+        (state.selected === market.underlying_symbol ? " active" : "");
 
-    elements.disconnectBtn.addEventListener("click", () => {
-      closeConnection();
-      showMessage("You have disconnected from Deriv.");
-      elements.connectBtn.disabled = false;
+      const left = document.createElement("span");
+      const name = document.createElement("strong");
+      name.textContent = market.underlying_symbol_name || market.underlying_symbol;
+      const symbol = document.createElement("small");
+      symbol.textContent = market.underlying_symbol;
+      left.append(name, symbol);
+
+      const right = document.createElement("span");
+      right.className = "arrow";
+      right.textContent = "›";
+      button.append(left, right);
+      button.addEventListener("click", () => selectMarket(market.underlying_symbol));
+      container.appendChild(button);
     });
+  }
 
-    elements.marketSearch.addEventListener("input", renderMarkets);
+  function selectMarket(symbol) {
+    const market = state.markets.find(m => m.underlying_symbol === symbol);
+    if (!market) return;
 
-    elements.marketList.addEventListener("click", (event) => {
-      const item = event.target.closest(".market-item");
+    state.selected = symbol;
+    state.tickSubscription = null;
+    el("selectedMarketMetric").textContent = symbol;
+    el("selectedMarketName").textContent = market.underlying_symbol_name || symbol;
+    el("detailName").textContent = market.underlying_symbol_name || symbol;
+    el("livePrice").textContent = "Waiting for tick...";
+    el("priceTime").textContent = "Subscribing to live prices...";
+    el("tickLog").replaceChildren();
+    showError("");
+    renderMarkets();
 
-      if (!item) return;
-
-      const market = markets.find((entry) =>
-        entry.symbol === item.dataset.symbol
-      );
-
-      if (market) {
-        selectMarket(market);
+    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+      try {
+        send({
+          ticks: symbol,
+          subscribe: 1,
+          req_id: ++state.requestId
+        });
+      } catch (error) {
+        showError(error.message);
       }
-    });
+    }
+  }
 
-    document.querySelectorAll("[data-module]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const moduleName = button.dataset.module;
+  function addTick(quote, epoch) {
+    const row = document.createElement("div");
+    row.className = "tick";
 
-        alert(
-          moduleName +
-          " is part of the CoopSite foundation. " +
-          "Its full functionality will be built and tested next."
-        );
-      });
-    });
+    const time = document.createElement("span");
+    time.textContent = epoch
+      ? new Date(Number(epoch) * 1000).toLocaleTimeString()
+      : new Date().toLocaleTimeString();
 
-    window.addEventListener("beforeunload", () => {
-      closeConnection();
-    });
+    const value = document.createElement("strong");
+    value.textContent = String(quote);
 
-    setStatus(false, "Waiting for connection.");
-  </script>
+    row.append(time, value);
+    el("tickLog").prepend(row);
+
+    while (el("tickLog").children.length > 30) {
+      el("tickLog").lastElementChild.remove();
+    }
+  }
+
+  el("connectBtn").addEventListener("click", connect);
+  el("marketSearch").addEventListener("input", renderMarkets);
+
+  window.addEventListener("online", () => {
+    if (!state.ws || state.ws.readyState === WebSocket.CLOSED) connect();
+  });
+
+  window.addEventListener("offline", () => {
+    setStatus("Offline", false, "Your device has no internet connection.");
+  });
+
+  window.addEventListener("beforeunload", () => {
+    state.manuallyClosed = true;
+    clearTimeout(state.reconnectTimer);
+    if (state.ws) state.ws.close(1000, "Page closed");
+  });
+
+  connect();
+})();
+</script>
 </body>
 </html>
