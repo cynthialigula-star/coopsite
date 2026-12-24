@@ -762,7 +762,7 @@
     async function connect() {
       const appId = elements.appId.value.trim();
 
-      if (!/^\d+$/.test(appId)) {
+      if (!/^[a-zA-Z0-9]+$/.test(appId)) {
         showError("Enter a valid numeric Deriv App ID.");
         return;
       }
