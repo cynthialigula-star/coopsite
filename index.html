@@ -96,6 +96,23 @@ footer{border-top:1px solid var(--line);padding:20px 5%;color:var(--muted);font-
   </section>
 
   <section class="section">
+    <div class="card">
+      <div class="section-head">
+        <h2>Deriv Trading Account</h2>
+        <button class="btn" id="loadAccountsBtn" type="button">Load accounts</button>
+      </div>
+      <div class="sub" id="accountStatus">Connect your Deriv account to view its available demo and real accounts.</div>
+      <div style="margin-top:14px">
+        <select class="search" id="accountSelect" aria-label="Select Deriv account" disabled>
+          <option value="">No account loaded</option>
+        </select>
+      </div>
+      <div class="small" id="accountDetail" style="margin-top:10px">Account balance will appear after the authenticated account connection is implemented.</div>
+      <div class="small" style="margin-top:8px;color:var(--gold)">Account selection only. Trading is not enabled.</div>
+    </div>
+  </section>
+
+  <section class="section">
     <div class="section-head">
       <h2>Live Synthetic Indices</h2>
       <span class="small" id="marketUpdate">Not loaded</span>
@@ -420,6 +437,68 @@ footer{border-top:1px solid var(--line);padding:20px 5%;color:var(--muted);font-
     }
   }
 
+  async function loadDerivAccounts() {
+    const button = el("loadAccountsBtn");
+    const select = el("accountSelect");
+    const status = el("accountStatus");
+    const detail = el("accountDetail");
+    button.disabled = true;
+    button.textContent = "Loading...";
+    status.textContent = "Securely retrieving accounts from Deriv...";
+    detail.textContent = "";
+    try {
+      const response = await fetch("/api/auth?action=accounts", {
+        credentials: "same-origin",
+        cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not load accounts.");
+      const accounts = Array.isArray(result.data) ? result.data :
+        (result.data && Array.isArray(result.data.accounts) ? result.data.accounts : []);
+      select.replaceChildren();
+      if (!accounts.length) {
+        select.disabled = true;
+        select.add(new Option("No Options trading accounts found", ""));
+        status.textContent = "Deriv login is active, but no Options trading accounts were returned.";
+        return;
+      }
+      accounts.forEach(account => {
+        if (!account || !account.account_id) return;
+        const type = String(account.account_type || "account").toUpperCase();
+        const currency = String(account.currency || "");
+        const label = [type, account.account_id, currency].filter(Boolean).join(" · ");
+        select.add(new Option(label, account.account_id));
+      });
+      const usable = accounts.filter(account => account && account.account_id);
+      if (!usable.length) throw new Error("Deriv returned accounts in an unexpected format.");
+      const demo = usable.find(account => String(account.account_type).toLowerCase() === "demo");
+      const selected = demo || usable[0];
+      select.value = selected.account_id;
+      select.disabled = false;
+      status.textContent = usable.length + " account(s) retrieved securely from Deriv.";
+      showSelectedAccount();
+      select.onchange = showSelectedAccount;
+    } catch (error) {
+      status.textContent = error.message || "Account retrieval failed.";
+      detail.textContent = "Your public market-data connection can still be used.";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Reload accounts";
+    }
+  }
+
+  function showSelectedAccount() {
+    const select = el("accountSelect");
+    const detail = el("accountDetail");
+    const option = select.options[select.selectedIndex];
+    if (!option || !option.value) {
+      detail.textContent = "Select an account to view its details.";
+      return;
+    }
+    detail.textContent = "Selected: " + option.textContent +
+      ". Balance streaming and trade execution are the next implementation stage.";
+  }
+
   async function startDerivLogin() {
     const button = el("connectBtn");
     button.disabled = true;
@@ -463,6 +542,9 @@ footer{border-top:1px solid var(--line);padding:20px 5%;color:var(--muted);font-
         button.textContent = "Deriv Account Connected";
         button.classList.add("success");
         el("connectionDetail").textContent = "Deriv account login verified. Market data remains public.";
+        await loadDerivAccounts();
+        await loadDerivAccounts();
+        await loadDerivAccounts();
       } catch (error) {
         button.disabled = false;
         button.textContent = "Connect Deriv Account";
@@ -481,12 +563,14 @@ footer{border-top:1px solid var(--line);padding:20px 5%;color:var(--muted);font-
         el("connectBtn").textContent = "Deriv Account Connected";
         el("connectBtn").classList.add("success");
         el("connectionDetail").textContent = "Deriv account login verified. Market data remains public.";
+        await loadDerivAccounts();
       }
     } catch {
       // Public market data can still be used if the account status check fails.
     }
   }
 
+  el("loadAccountsBtn").addEventListener("click", loadDerivAccounts);
   el("connectBtn").addEventListener("click", startDerivLogin);
   finishDerivLogin();
   el("marketSearch").addEventListener("input", renderMarkets);
