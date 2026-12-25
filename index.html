@@ -572,7 +572,7 @@ footer{margin-left:0}
   }
 
   function durationToSeconds(value) {
-    const match = String(value || "").match(/^(\\d+)([smhd])$/i);
+    const match = String(value || "").match(/^(\d+)([smhd])$/i);
     if (!match) return NaN;
     const amount = Number(match[1]);
     const unit = match[2].toLowerCase();
@@ -894,10 +894,16 @@ footer{margin-left:0}
 
   function updateTicketReady() {
     const accountType = (el("accountSelect").selectedOptions[0]?.textContent || "").toLowerCase().split(" · ")[0];
-    const ready = Boolean(state.accountWs && state.accountWs.readyState === WebSocket.OPEN &&
+    const accountReady = Boolean(state.accountWs && state.accountWs.readyState === WebSocket.OPEN &&
       accountType === "demo" && state.selected && !state.tradeInFlight && !state.activeContractId);
-    el("quoteRiseBtn").disabled = !ready;
-    el("quoteFallBtn").disabled = !ready;
+    const supportsMinute = type => Array.isArray(state.durationRules) && state.durationRules.some(rule =>
+      rule.contractType === type && Number.isFinite(rule.min) && Number.isFinite(rule.max) &&
+      rule.min <= 60 && rule.max >= 60);
+    const riseReady = accountReady && supportsMinute("CALL");
+    const fallReady = accountReady && supportsMinute("PUT");
+    el("quoteRiseBtn").disabled = !riseReady;
+    el("quoteFallBtn").disabled = !fallReady;
+    const ready = riseReady || fallReady;
     const quoteValid = Boolean(state.quoteProposal && state.quoteContext &&
       state.quoteContext.accountId === el("accountSelect").value &&
       state.quoteContext.market === state.selected &&
