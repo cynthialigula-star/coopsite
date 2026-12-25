@@ -162,7 +162,7 @@ footer{margin-left:0}
     <div class="card">
       <div class="section-head">
         <h2>Deriv Trading Account</h2>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="loadAccountsBtn" type="button">Reload accounts</button><button class="btn primary" id="balanceConnectBtn" type="button" disabled>Connect demo balance</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="loadAccountsBtn" type="button">Reload accounts</button><button class="btn primary" id="balanceConnectBtn" type="button" disabled>Connect account balance</button></div>
       </div>
       <div class="sub" id="accountStatus">Connect your Deriv account to view its available demo and real accounts.</div>
       <div style="margin-top:14px">
@@ -589,7 +589,7 @@ footer{margin-left:0}
       const selected = demo || usable[0];
       select.value = selected.account_id;
       select.disabled = false;
-      el("balanceConnectBtn").disabled = String(selected.account_type).toLowerCase() !== "demo";
+      el("balanceConnectBtn").disabled = !["demo", "real"].includes(String(selected.account_type).toLowerCase());
       status.textContent = usable.length + " account(s) retrieved securely from Deriv.";
       showSelectedAccount();
       select.onchange = showSelectedAccount;
@@ -603,6 +603,7 @@ footer{margin-left:0}
   }
 
   function disconnectDemoBalance(message = "Balance stream disconnected.") {
+    state.accountConnectionAttempt = (state.accountConnectionAttempt || 0) + 1;
     const old = state.accountWs;
     state.accountWs = null;
     state.balanceSubscription = null;
@@ -632,9 +633,10 @@ footer{margin-left:0}
       detail.textContent = "Select an account to view its details.";
       return;
     }
-    detail.textContent = "Selected: " + option.textContent + ". Balance streaming is available for demo accounts only.";
-    const isDemo = option.textContent.toLowerCase().startsWith("demo");
-    el("balanceConnectBtn").disabled = !isDemo;
+    detail.textContent = "Selected: " + option.textContent + ". Balance streaming is available for verified demo and real accounts; contract purchases remain disabled.";
+    const accountType = option.textContent.toLowerCase().split(" · ")[0];
+    el("balanceConnectBtn").disabled = !["demo", "real"].includes(accountType);
+    el("balanceConnectBtn").textContent = accountType === "real" ? "Connect REAL balance" : "Connect DEMO balance";
     el("accountBalance").textContent = "—";
     el("balanceStatus").textContent = "Balance stream not connected";
   }
@@ -643,10 +645,14 @@ footer{margin-left:0}
   async function connectDemoBalance() {
     const button = el("balanceConnectBtn");
     const accountId = el("accountSelect").value;
-    if (!accountId || !el("accountSelect").selectedOptions[0]?.textContent.toLowerCase().startsWith("demo")) return;
+    const selectedLabel = el("accountSelect").selectedOptions[0]?.textContent || "";
+    const selectedType = selectedLabel.toLowerCase().split(" · ")[0];
+    if (!accountId || !["demo", "real"].includes(selectedType)) return;
+    const connectionAttempt = (state.accountConnectionAttempt || 0) + 1;
+    state.accountConnectionAttempt = connectionAttempt;
     button.disabled = true;
     button.textContent = "Connecting...";
-    el("balanceStatus").textContent = "Requesting secure demo connection...";
+    el("balanceStatus").textContent = "Requesting secure " + selectedType + " account connection...";
     if (state.accountWs) {
       try { state.accountWs.close(); } catch {}
       state.accountWs = null;
@@ -660,7 +666,8 @@ footer{margin-left:0}
         body: JSON.stringify({ account_id: accountId })
       });
       const result = await response.json();
-      if (!response.ok || !result.success || !result.url) throw new Error(result.error || "Could not connect demo balance.");
+      if (connectionAttempt !== state.accountConnectionAttempt || accountId !== el("accountSelect").value) return;
+      if (!response.ok || !result.success || !result.url) throw new Error(result.error || "Could not connect account balance.");
       const ws = new WebSocket(result.url);
       state.accountWs = ws;
       ws.onopen = () => {
@@ -713,8 +720,12 @@ footer{margin-left:0}
     } catch (error) {
       el("balanceStatus").textContent = error.message || "Could not connect demo balance.";
     } finally {
-      button.disabled = !el("accountSelect").selectedOptions[0]?.textContent.toLowerCase().startsWith("demo");
-      button.textContent = "Connect demo balance";
+      const currentLabel = el("accountSelect").selectedOptions[0]?.textContent || "";
+      const currentType = currentLabel.toLowerCase().split(" · ")[0];
+      if (connectionAttempt === state.accountConnectionAttempt) {
+        button.disabled = !["demo", "real"].includes(currentType);
+        button.textContent = currentType === "real" ? "Connect REAL balance" : "Connect DEMO balance";
+      }
       updateTicketReady();
     }
   }
