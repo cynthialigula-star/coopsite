@@ -414,11 +414,13 @@ footer{margin-left:0}
           min: durationToSeconds(item.min_contract_duration),
           max: durationToSeconds(item.max_contract_duration)
         }));
-      const supportsMinute = state.durationRules.some(rule =>
+      const hasDurationMetadata = state.durationRules.some(rule =>
+        Number.isFinite(rule.min) && Number.isFinite(rule.max));
+      const supportsMinute = !hasDurationMetadata || state.durationRules.some(rule =>
         Number.isFinite(rule.min) && Number.isFinite(rule.max) && rule.min <= 60 && rule.max >= 60);
       el("quoteDetails").textContent = supportsMinute
-        ? "This market supports 1-minute Rise/Fall contracts. Connect your demo account to request a quote."
-        : "Deriv does not list a 1-minute Rise/Fall contract for this market. Choose another Synthetic Index.";
+        ? "Duration metadata received. Deriv will confirm the 1-minute contract when you request a quote."
+        : "Deriv explicitly lists no 1-minute Rise/Fall contract for this market. Choose another Synthetic Index.";
       el("quoteRiseBtn").disabled = !supportsMinute;
       el("quoteFallBtn").disabled = !supportsMinute;
       return;
@@ -896,9 +898,12 @@ footer{margin-left:0}
     const accountType = (el("accountSelect").selectedOptions[0]?.textContent || "").toLowerCase().split(" · ")[0];
     const accountReady = Boolean(state.accountWs && state.accountWs.readyState === WebSocket.OPEN &&
       accountType === "demo" && state.selected && !state.tradeInFlight && !state.activeContractId);
-    const supportsMinute = type => Array.isArray(state.durationRules) && state.durationRules.some(rule =>
-      rule.contractType === type && Number.isFinite(rule.min) && Number.isFinite(rule.max) &&
-      rule.min <= 60 && rule.max >= 60);
+    const supportsMinute = type => {
+      if (!Array.isArray(state.durationRules)) return false;
+      const rule = state.durationRules.find(item => item.contractType === type);
+      if (!rule || !Number.isFinite(rule.min) || !Number.isFinite(rule.max)) return true;
+      return rule.min <= 60 && rule.max >= 60;
+    };
     const riseReady = accountReady && supportsMinute("CALL");
     const fallReady = accountReady && supportsMinute("PUT");
     el("quoteRiseBtn").disabled = !riseReady;
@@ -994,9 +999,9 @@ footer{margin-left:0}
     }
     const contractType = direction === "RISE" ? "CALL" : "PUT";
     const durationRule = state.durationRules.find(rule => rule.contractType === contractType);
-    if (!durationRule || !Number.isFinite(durationRule.min) || !Number.isFinite(durationRule.max) ||
-        durationRule.min > 60 || durationRule.max < 60) {
-      el("quoteError").textContent = "Deriv does not offer a 1-minute " + direction + " contract on this market. Select another Synthetic Index.";
+    if (durationRule && Number.isFinite(durationRule.min) && Number.isFinite(durationRule.max) &&
+        (durationRule.min > 60 || durationRule.max < 60)) {
+      el("quoteError").textContent = "Deriv explicitly lists this contract outside the 1-minute duration range. Select another Synthetic Index.";
       return;
     }
     if (!Number.isFinite(stake) || stake < 0.35 || stake > 0.5) {
