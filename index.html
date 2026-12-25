@@ -286,6 +286,7 @@ footer{margin-left:0}
     contractsForRequestId: null,
     durationRules: null,
     tradeInFlight: false,
+    demoPortfolioReady: false,
     activeContractId: null,
     openContractIds: new Set(),
     buyRequestId: null,
@@ -691,6 +692,7 @@ footer{margin-left:0}
     state.accountWs = null;
     state.connectedAccountId = null;
     state.balanceSubscription = null;
+    state.demoPortfolioReady = false;
     state.quoteRequestId = null;
     state.quoteProposal = null;
     state.quoteContext = null;
@@ -798,6 +800,7 @@ footer{margin-left:0}
         el("balanceStatus").textContent = selectedType.toUpperCase() + " account connected. Loading balance...";
         ws.send(JSON.stringify({ balance: 1, subscribe: 1, req_id: 71 }));
         if (selectedType === "demo") {
+          state.demoPortfolioReady = false;
           state.portfolioRequestId = ++state.requestId + 5000;
           ws.send(JSON.stringify({ portfolio: 1, req_id: state.portfolioRequestId }));
         }
@@ -858,6 +861,7 @@ footer{margin-left:0}
           } else {
             el("tradeStatus").textContent = "No open contracts found on the selected account.";
           }
+          state.demoPortfolioReady = true;
           updateTicketReady();
           return;
         }
@@ -955,6 +959,7 @@ footer{margin-left:0}
         if (state.accountConnections.get(accountId) !== ws) return;
         state.accountConnections.delete(accountId);
         if (state.accountWs === ws) state.accountWs = null;
+        if (selectedType === "demo") state.demoPortfolioReady = false;
         if (el("accountSelect").value === accountId) el("balanceStatus").textContent = selectedType.toUpperCase() + " connection closed. Checking whether it can be restored...";
         updateTicketReady();
         const sameAccount = state.desiredAccounts.has(accountId);
@@ -991,7 +996,7 @@ footer{margin-left:0}
   function updateTicketReady() {
     const accountType = (el("accountSelect").selectedOptions[0]?.textContent || "").toLowerCase().split(" · ")[0];
     const accountReady = Boolean(state.accountWs && state.accountWs.readyState === WebSocket.OPEN &&
-      accountType === "demo" && state.selected && !state.tradeInFlight && !state.activeContractId);
+      accountType === "demo" && state.demoPortfolioReady && state.selected && !state.tradeInFlight && !state.activeContractId);
     const durationChecked = Array.isArray(state.durationRules);
     const riseReady = accountReady && durationChecked;
     const fallReady = accountReady && durationChecked;
@@ -1039,7 +1044,7 @@ footer{margin-left:0}
         context.duration !== Number(el("ticketDuration").value) ||
         Date.now() - context.createdAt >= 20000 ||
         !Number.isFinite(stake) || stake < 0.35 || stake > 0.50 ||
-        state.tradeInFlight || state.activeContractId || state.buyRequestId) {
+        !state.demoPortfolioReady || state.tradeInFlight || state.activeContractId || state.buyRequestId) {
       el("tradeStatus").textContent = "Quote expired or account changed. Request a fresh demo quote.";
       state.quoteProposal = null;
       state.quoteContext = null;
