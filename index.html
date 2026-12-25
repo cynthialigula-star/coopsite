@@ -281,6 +281,8 @@ footer{margin-left:0}
     quoteTimer: null,
     quoteProposal: null,
     quoteContext: null,
+    contractsForRequestId: null,
+    durationRules: null,
     tradeInFlight: false,
     activeContractId: null,
     openContractIds: new Set(),
@@ -397,8 +399,28 @@ footer{margin-left:0}
 
   function handleMessage(data) {
     if (data.error) {
-      const message = data.error.message || data.error.code || "Unknown Deriv API error";
+      const message = (data.error.code ? data.error.code + ": " : "") +
+        (data.error.message || "Unknown Deriv API error");
       showError(message);
+      return;
+    }
+
+    if (data.msg_type === "contracts_for" && data.req_id === state.contractsForRequestId) {
+      const available = data.contracts_for && Array.isArray(data.contracts_for.available)
+        ? data.contracts_for.available : [];
+      state.durationRules = available.filter(item => item && ["CALL", "PUT"].includes(item.contract_type))
+        .map(item => ({
+          contractType: item.contract_type,
+          min: durationToSeconds(item.min_contract_duration),
+          max: durationToSeconds(item.max_contract_duration)
+        }));
+      const supportsMinute = state.durationRules.some(rule =>
+        Number.isFinite(rule.min) && Number.isFinite(rule.max) && rule.min <= 60 && rule.max >= 60);
+      el("quoteDetails").textContent = supportsMinute
+        ? "This market supports 1-minute Rise/Fall contracts. Connect your demo account to request a quote."
+        : "Deriv does not list a 1-minute Rise/Fall contract for this market. Choose another Synthetic Index.";
+      el("quoteRiseBtn").disabled = !supportsMinute;
+      el("quoteFallBtn").disabled = !supportsMinute;
       return;
     }
 
@@ -513,6 +535,8 @@ footer{margin-left:0}
     state.tickSubscription = null;
     state.tickSubscriptionSymbol = null;
     state.selected = symbol;
+    state.durationRules = null;
+    state.contractsForRequestId = null;
     clearTimeout(state.quoteTimer);
     state.quoteRequestId = null;
     state.quoteProposal = null;
@@ -538,10 +562,21 @@ footer{margin-left:0}
           subscribe: 1,
           req_id: ++state.requestId
         });
+        state.contractsForRequestId = ++state.requestId;
+        send({ contracts_for: symbol, req_id: state.contractsForRequestId });
+        el("quoteDetails").textContent = "Checking whether this market supports the selected duration...";
       } catch (error) {
         showError(error.message);
       }
     }
+  }
+
+  function durationToSeconds(value) {
+    const match = String(value || "").match(/^(\\d+)([smhd])$/i);
+    if (!match) return NaN;
+    const amount = Number(match[1]);
+    const unit = match[2].toLowerCase();
+    return amount * ({ s: 1, m: 60, h: 3600, d: 86400 }[unit]);
   }
 
   function addTick(quote, epoch) {
@@ -714,7 +749,8 @@ footer{margin-left:0}
           if (message.req_id === state.quoteRequestId) {
             clearTimeout(state.quoteTimer);
             state.quoteRequestId = null;
-            el("quoteError").textContent = message.error.message || "Quote request failed.";
+            el("quoteError").textContent = (message.error.code ? message.error.code + ": " : "") +
+              (message.error.message || "Quote request failed.");
             el("quoteDetails").textContent = "Deriv did not return a quote.";
             return;
           }
@@ -946,6 +982,17 @@ footer{margin-left:0}
       el("quoteError").textContent = "Choose a synthetic market first.";
       return;
     }
+    if (!Array.isArray(state.durationRules)) {
+      el("quoteError").textContent = "Still checking this market's available contract durations. Please wait a moment and try again.";
+      return;
+    }
+    const contractType = direction === "RISE" ? "CALL" : "PUT";
+    const durationRule = state.durationRules.find(rule => rule.contractType === contractType);
+    if (!durationRule || !Number.isFinite(durationRule.min) || !Number.isFinite(durationRule.max) ||
+        durationRule.min > 60 || durationRule.max < 60) {
+      el("quoteError").textContent = "Deriv does not offer a 1-minute " + direction + " contract on this market. Select another Synthetic Index.";
+      return;
+    }
     if (!Number.isFinite(stake) || stake < 0.35 || stake > 0.5) {
       el("quoteError").textContent = "For this preview, stake must be between 0.35 and 0.50 USD.";
       return;
@@ -972,7 +1019,7 @@ footer{margin-left:0}
       proposal: 1,
       amount: stake,
       basis: "stake",
-      contract_type: direction === "RISE" ? "CALL" : "PUT",
+      contract_type: contractType,
       currency,
       duration: 1,
       duration_unit: "m",
