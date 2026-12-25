@@ -898,14 +898,9 @@ footer{margin-left:0}
     const accountType = (el("accountSelect").selectedOptions[0]?.textContent || "").toLowerCase().split(" · ")[0];
     const accountReady = Boolean(state.accountWs && state.accountWs.readyState === WebSocket.OPEN &&
       accountType === "demo" && state.selected && !state.tradeInFlight && !state.activeContractId);
-    const supportsMinute = type => {
-      if (!Array.isArray(state.durationRules)) return false;
-      const rule = state.durationRules.find(item => item.contractType === type);
-      if (!rule || !Number.isFinite(rule.min) || !Number.isFinite(rule.max)) return true;
-      return rule.min <= 60 && rule.max >= 60;
-    };
-    const riseReady = accountReady && supportsMinute("CALL");
-    const fallReady = accountReady && supportsMinute("PUT");
+    const durationChecked = Array.isArray(state.durationRules);
+    const riseReady = accountReady && durationChecked;
+    const fallReady = accountReady && durationChecked;
     el("quoteRiseBtn").disabled = !riseReady;
     el("quoteFallBtn").disabled = !fallReady;
     const ready = riseReady || fallReady;
@@ -999,12 +994,7 @@ footer{margin-left:0}
       return;
     }
     const contractType = direction === "RISE" ? "CALL" : "PUT";
-    const durationRule = state.durationRules.find(rule => rule.contractType === contractType);
-    if (durationRule && Number.isFinite(durationRule.min) && Number.isFinite(durationRule.max) &&
-        (durationRule.min > 300 || durationRule.max < 300)) {
-      el("quoteError").textContent = "Deriv explicitly lists this contract outside the 5-minute duration range. Select another Synthetic Index.";
-      return;
-    }
+    // Let Deriv's proposal response validate the selected duration; metadata can vary by contract family.
     if (!Number.isFinite(stake) || stake < 0.35 || stake > 0.5) {
       el("quoteError").textContent = "For this preview, stake must be between 0.35 and 0.50 USD.";
       return;
