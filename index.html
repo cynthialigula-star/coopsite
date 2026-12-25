@@ -126,7 +126,7 @@ footer{margin-left:0}
     <div class="nav-label">TRADING TOOLS</div>
     <a class="nav-link" href="#demo-ticket"><span class="nav-icon">↗</span>Demo Ticket</a>
     <a class="nav-link" href="#tools"><span class="nav-icon">▦</span>Trading Workspace</a>
-    <div class="sidebar-note">Connected to Deriv<br><span style="color:var(--gold)">Demo-first workspace</span><br>Trading controls are being built and are not active yet.</div>
+    <div class="sidebar-note">Connected to Deriv<br><span style="color:var(--gold)">Demo-first workspace</span><br>Demo purchases require confirmation; real trading and bots are still locked.</div>
   </aside>
   <div class="workspace">
 <main>
@@ -171,7 +171,7 @@ footer{margin-left:0}
         </select>
       </div>
       <div class="small" id="accountDetail" style="margin-top:10px">Choose your demo account and connect to stream its balance.</div><div class="metric" id="accountBalance" style="font-size:25px;margin-top:12px">—</div><div class="small" id="balanceStatus">Balance stream not connected</div>
-      <div class="small" style="margin-top:8px;color:var(--gold)">Account selection only. Trading is not enabled.</div>
+      <div class="small" style="margin-top:8px;color:var(--gold)">Balance connection only. DEMO purchases are available in the ticket below.</div>
     </div>
   </section>
 
@@ -202,7 +202,7 @@ footer{margin-left:0}
 
   
   <section class="section" id="demo-ticket">
-    <div class="section-head"><h2>Demo Trade Ticket</h2><span class="small">Quote preview only</span></div>
+    <div class="section-head"><h2>Demo Trade Ticket</h2><span class="small">Manual · confirmation required</span></div>
     <div class="card">
       <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
         <div>
@@ -784,7 +784,7 @@ footer{margin-left:0}
           if (!state.openContractIds.has(contractId)) return;
           const profit = Number(contract.profit);
           const status = contract.status || (contract.is_sold ? "sold" : "open");
-          const resultText = "DEMO contract #" + contract.contract_id + " · " + status +
+          const resultText = selectedType.toUpperCase() + " contract #" + contract.contract_id + " · " + status +
             (Number.isFinite(profit) ? " · P/L " + profit.toFixed(2) + " " + (contract.currency || "USD") : "");
           el("tradeStatus").textContent = resultText;
           if (contract.is_sold || status === "won" || status === "lost" || status === "sold") {
