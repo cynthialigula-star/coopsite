@@ -283,8 +283,10 @@ footer{margin-left:0}
     quoteContext: null,
     tradeInFlight: false,
     activeContractId: null,
+    openContractIds: new Set(),
     buyRequestId: null,
     contractRequestId: null,
+    portfolioRequestId: null,
     accountConnectionAttempt: 0,
     requestId: 10,
     reconnectTimer: null,
@@ -700,15 +702,8 @@ footer{margin-left:0}
         state.connectedAccountId = accountId;
         el("balanceStatus").textContent = selectedType.toUpperCase() + " account connected. Loading balance...";
         ws.send(JSON.stringify({ balance: 1, subscribe: 1, req_id: 71 }));
-        if (state.activeContractId) {
-          state.contractRequestId = ++state.requestId + 3000;
-          ws.send(JSON.stringify({
-            proposal_open_contract: 1,
-            contract_id: state.activeContractId,
-            subscribe: 1,
-            req_id: state.contractRequestId
-          }));
-        }
+        state.portfolioRequestId = ++state.requestId + 5000;
+        ws.send(JSON.stringify({ portfolio: 1, req_id: state.portfolioRequestId }));
         updateTicketReady();
       };
       ws.onmessage = event => {
@@ -737,6 +732,28 @@ footer{margin-left:0}
           el("balanceStatus").textContent = message.error.message || "Balance request failed.";
           return;
         }
+        if (message.msg_type === "portfolio" && message.req_id === state.portfolioRequestId) {
+          const contracts = message.portfolio && Array.isArray(message.portfolio.contracts)
+            ? message.portfolio.contracts : [];
+          state.openContractIds = new Set(contracts.map(item => Number(item.contract_id))
+            .filter(id => Number.isSafeInteger(id) && id > 0));
+          state.activeContractId = state.openContractIds.size ? [...state.openContractIds][0] : null;
+          state.tradeInFlight = state.openContractIds.size > 0;
+          if (state.tradeInFlight) {
+            el("tradeStatus").textContent = "Found " + state.openContractIds.size +
+              " open position(s) on this account. New purchases are locked until all are settled.";
+            state.contractRequestId = ++state.requestId + 3000;
+            ws.send(JSON.stringify({
+              proposal_open_contract: 1,
+              subscribe: 1,
+              req_id: state.contractRequestId
+            }));
+          } else {
+            el("tradeStatus").textContent = "No open contracts found on the selected account.";
+          }
+          updateTicketReady();
+          return;
+        }
         if (message.msg_type === "buy" && message.req_id === state.buyRequestId) {
           state.buyRequestId = null;
           const contractId = Number(message.buy && message.buy.contract_id);
@@ -746,11 +763,11 @@ footer{margin-left:0}
             return;
           }
           state.activeContractId = contractId;
+          state.openContractIds.add(contractId);
           el("tradeStatus").textContent = "DEMO contract #" + contractId + " purchased. Waiting for settlement...";
           state.contractRequestId = ++state.requestId + 3000;
           ws.send(JSON.stringify({
             proposal_open_contract: 1,
-            contract_id: contractId,
             subscribe: 1,
             req_id: state.contractRequestId
           }));
@@ -758,16 +775,20 @@ footer{margin-left:0}
         }
         if (message.msg_type === "proposal_open_contract" && message.proposal_open_contract) {
           const contract = message.proposal_open_contract;
-          if (Number(contract.contract_id) !== state.activeContractId) return;
+          const contractId = Number(contract.contract_id);
+          if (!state.openContractIds.has(contractId)) return;
           const profit = Number(contract.profit);
           const status = contract.status || (contract.is_sold ? "sold" : "open");
           const resultText = "DEMO contract #" + contract.contract_id + " · " + status +
             (Number.isFinite(profit) ? " · P/L " + profit.toFixed(2) + " " + (contract.currency || "USD") : "");
           el("tradeStatus").textContent = resultText;
           if (contract.is_sold || status === "won" || status === "lost" || status === "sold") {
-            state.activeContractId = null;
-            state.tradeInFlight = false;
-            el("tradeStatus").textContent = resultText + " · Settled. You may request another quote.";
+            state.openContractIds.delete(contractId);
+            state.activeContractId = state.openContractIds.size ? [...state.openContractIds][0] : null;
+            state.tradeInFlight = state.openContractIds.size > 0;
+            el("tradeStatus").textContent = resultText + (state.tradeInFlight
+              ? " · Other open positions remain; purchases are locked."
+              : " · All tracked positions settled. You may request another quote.");
             updateTicketReady();
           }
           return;
