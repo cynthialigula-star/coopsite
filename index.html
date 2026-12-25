@@ -276,6 +276,7 @@ footer{margin-left:0}
     accountWs: null,
     balanceSubscription: null,
     quoteRequestId: null,
+    quoteTimer: null,
     requestId: 10,
     reconnectTimer: null,
     manuallyClosed: false,
@@ -501,6 +502,11 @@ footer{margin-left:0}
     state.tickSubscription = null;
     state.tickSubscriptionSymbol = null;
     state.selected = symbol;
+    clearTimeout(state.quoteTimer);
+    state.quoteRequestId = null;
+    el("quotePrice").textContent = "—";
+    el("quoteError").textContent = "";
+    el("quoteDetails").textContent = "Market changed. Request a fresh quote.";
     el("selectedMarketMetric").textContent = symbol;
     el("selectedMarketName").textContent = market.underlying_symbol_name || symbol;
     el("detailName").textContent = market.underlying_symbol_name || symbol;
@@ -547,6 +553,7 @@ footer{margin-left:0}
   async function loadDerivAccounts() {
     const button = el("loadAccountsBtn");
     const select = el("accountSelect");
+    disconnectDemoBalance("Refreshing account list...");
     const status = el("accountStatus");
     const detail = el("accountDetail");
     button.disabled = true;
@@ -593,6 +600,28 @@ footer{margin-left:0}
       button.disabled = false;
       button.textContent = "Reload accounts";
     }
+  }
+
+  function disconnectDemoBalance(message = "Balance stream disconnected.") {
+    const old = state.accountWs;
+    state.accountWs = null;
+    state.balanceSubscription = null;
+    state.quoteRequestId = null;
+    clearTimeout(state.quoteTimer);
+    if (old) {
+      try { old.close(1000, "Account selection changed"); } catch {}
+    }
+    el("accountBalance").textContent = "—";
+    el("balanceStatus").textContent = message;
+    el("quotePrice").textContent = "—";
+    el("quoteDetails").textContent = "Connect a demo account to request a quote.";
+    el("quoteError").textContent = "";
+    updateTicketReady();
+  }
+
+  function handleAccountChange() {
+    disconnectDemoBalance("Account changed. Reconnect the selected demo account.");
+    showSelectedAccount();
   }
 
   function showSelectedAccount() {
@@ -653,7 +682,8 @@ footer{margin-left:0}
           el("balanceStatus").textContent = message.error.message || "Balance request failed.";
           return;
         }
-        if (message.msg_type === "proposal" && message.proposal) {
+        if (message.msg_type === "proposal" && message.proposal && message.req_id === state.quoteRequestId) {
+          clearTimeout(state.quoteTimer);
           const p = message.proposal;
           const currency = p.currency || "USD";
           const ask = Number(p.ask_price);
@@ -679,7 +709,7 @@ footer{margin-left:0}
         }
       };
       ws.onerror = () => { if (state.accountWs === ws) el("balanceStatus").textContent = "Demo balance connection error. Try reconnecting."; };
-      ws.onclose = () => { if (state.accountWs === ws) el("balanceStatus").textContent = "Demo balance connection closed."; };
+      ws.onclose = () => { if (state.accountWs === ws) { state.accountWs = null; el("balanceStatus").textContent = "Demo balance connection closed."; updateTicketReady(); } };
     } catch (error) {
       el("balanceStatus").textContent = error.message || "Could not connect demo balance.";
     } finally {
@@ -720,6 +750,14 @@ footer{margin-left:0}
     const currency = currencyMatch ? currencyMatch[1] : "USD";
     const requestId = ++state.requestId + 1000;
     state.quoteRequestId = requestId;
+    clearTimeout(state.quoteTimer);
+    state.quoteTimer = setTimeout(() => {
+      if (state.quoteRequestId === requestId) {
+        el("quoteError").textContent = "No quote response received. Please try again.";
+        el("quoteDetails").textContent = "The request timed out; no trade was placed.";
+        state.quoteRequestId = null;
+      }
+    }, 12000);
     el("quotePrice").textContent = "Requesting...";
     el("quoteDetails").textContent = "Waiting for Deriv's indicative price...";
     el("quoteError").textContent = "";
@@ -814,7 +852,7 @@ footer{margin-left:0}
   el("balanceConnectBtn").addEventListener("click", connectDemoBalance);
   el("quoteRiseBtn").addEventListener("click", () => requestDemoQuote("RISE"));
   el("quoteFallBtn").addEventListener("click", () => requestDemoQuote("FALL"));
-  el("accountSelect").addEventListener("change", updateTicketReady);
+  el("accountSelect").addEventListener("change", handleAccountChange);
   el("connectBtn").addEventListener("click", startDerivLogin);
   finishDerivLogin();
   el("marketSearch").addEventListener("input", renderMarkets);
