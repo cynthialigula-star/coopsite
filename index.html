@@ -277,6 +277,7 @@ footer{margin-left:0}
     tickSubscriptionSymbol: null,
     accountWs: null,
     accountConnections: new Map(),
+    desiredAccounts: new Set(),
     balanceSubscription: null,
     quoteRequestId: null,
     quoteTimer: null,
@@ -651,6 +652,9 @@ footer{margin-left:0}
       status.textContent = usable.length + " account(s) retrieved securely from Deriv.";
       showSelectedAccount();
       select.onchange = showSelectedAccount;
+      const real = usable.find(account => String(account.account_type).toLowerCase() === "real");
+      if (demo) connectDemoBalance(demo.account_id);
+      if (real) connectDemoBalance(real.account_id);
     } catch (error) {
       status.textContent = error.message || "Account retrieval failed.";
       detail.textContent = "Your public market-data connection can still be used.";
@@ -667,6 +671,7 @@ footer{margin-left:0}
     state.accountReconnectAttempts = 0;
     const oldConnections = [...state.accountConnections.values()];
     state.accountConnections.clear();
+    state.desiredAccounts.clear();
     const old = state.accountWs;
     state.accountWs = null;
     state.connectedAccountId = null;
@@ -721,12 +726,14 @@ footer{margin-left:0}
   }
 
 
-  async function connectDemoBalance() {
+  async function connectDemoBalance(requestedAccountId) {
     const button = el("balanceConnectBtn");
-    const accountId = el("accountSelect").value;
-    const selectedLabel = el("accountSelect").selectedOptions[0]?.textContent || "";
+    const accountId = requestedAccountId || el("accountSelect").value;
+    const accountOption = [...el("accountSelect").options].find(option => option.value === accountId);
+    const selectedLabel = accountOption?.textContent || "";
     const selectedType = selectedLabel.toLowerCase().split(" · ")[0];
     if (!accountId || !["demo", "real"].includes(selectedType)) return;
+    state.desiredAccounts.add(accountId);
     const connectionAttempt = (state.accountConnectionAttempt || 0) + 1;
     state.accountConnectionAttempt = connectionAttempt;
     button.disabled = true;
@@ -765,8 +772,10 @@ footer{margin-left:0}
         state.connectedAccountId = accountId;
         el("balanceStatus").textContent = selectedType.toUpperCase() + " account connected. Loading balance...";
         ws.send(JSON.stringify({ balance: 1, subscribe: 1, req_id: 71 }));
-        state.portfolioRequestId = ++state.requestId + 5000;
-        ws.send(JSON.stringify({ portfolio: 1, req_id: state.portfolioRequestId }));
+        if (selectedType === "demo") {
+          state.portfolioRequestId = ++state.requestId + 5000;
+          ws.send(JSON.stringify({ portfolio: 1, req_id: state.portfolioRequestId }));
+        }
         updateTicketReady();
       };
       ws.onmessage = event => {
@@ -917,15 +926,15 @@ footer{margin-left:0}
         if (state.accountConnections.get(accountId) !== ws) return;
         state.accountConnections.delete(accountId);
         if (state.accountWs === ws) state.accountWs = null;
-        el("balanceStatus").textContent = "Demo connection closed. Checking whether it can be restored...";
+        if (el("accountSelect").value === accountId) el("balanceStatus").textContent = selectedType.toUpperCase() + " connection closed. Checking whether it can be restored...";
         updateTicketReady();
-        const sameAccount = state.accountSelect?.value === accountId || state.accountConnections.has(accountId);
+        const sameAccount = state.desiredAccounts.has(accountId);
         if (sameAccount && state.accountReconnectAttempts < 5) {
           state.accountReconnectAttempts += 1;
           const retryNumber = state.accountReconnectAttempts;
-          el("balanceStatus").textContent = "Demo connection lost. Reconnecting (" + retryNumber + "/5)...";
+          if (el("accountSelect").value === accountId) el("balanceStatus").textContent = selectedType.toUpperCase() + " connection lost. Reconnecting (" + retryNumber + "/5)...";
           state.accountReconnectTimer = setTimeout(() => {
-            if (el("accountSelect").value === accountId || !state.accountConnections.has(accountId)) {
+            if (state.desiredAccounts.has(accountId) && !state.accountConnections.has(accountId)) {
               connectDemoBalance();
             }
           }, 2500);
