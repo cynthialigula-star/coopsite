@@ -124,6 +124,7 @@ footer{margin-left:0}
     <a class="nav-link" href="#markets"><span class="nav-icon">⌁</span>Live Markets</a>
     <a class="nav-link" href="#account"><span class="nav-icon">◉</span>Trading Account</a>
     <div class="nav-label">TRADING TOOLS</div>
+    <a class="nav-link" href="#demo-ticket"><span class="nav-icon">↗</span>Demo Ticket</a>
     <a class="nav-link" href="#tools"><span class="nav-icon">▦</span>Trading Workspace</a>
     <div class="sidebar-note">Connected to Deriv<br><span style="color:var(--gold)">Demo-first workspace</span><br>Trading controls are being built and are not active yet.</div>
   </aside>
@@ -199,6 +200,44 @@ footer{margin-left:0}
     </div>
   </section>
 
+  
+  <section class="section" id="demo-ticket">
+    <div class="section-head"><h2>Demo Trade Ticket</h2><span class="small">Quote preview only</span></div>
+    <div class="card">
+      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <div>
+          <div class="small">SELECTED MARKET</div>
+          <div class="metric" id="ticketMarket" style="font-size:17px">Choose a market</div>
+        </div>
+        <div>
+          <div class="small">ACCOUNT</div>
+          <div class="metric" id="ticketAccount" style="font-size:17px">Demo account required</div>
+        </div>
+      </div>
+      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px">
+        <div>
+          <label class="small" for="ticketStake">STAKE (USD)</label>
+          <input class="search" id="ticketStake" type="number" min="0.35" max="0.5" step="0.01" value="0.50" inputmode="decimal">
+        </div>
+        <div>
+          <label class="small" for="ticketDuration">DURATION</label>
+          <select class="search" id="ticketDuration"><option value="1">1 minute</option></select>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:15px">
+        <button class="btn primary" id="quoteRiseBtn" type="button" disabled>Get Rise quote</button>
+        <button class="btn" id="quoteFallBtn" type="button" disabled>Get Fall quote</button>
+      </div>
+      <div class="card" style="margin-top:14px;background:#0b0e15">
+        <div class="small">LATEST QUOTE</div>
+        <div class="metric" id="quotePrice">—</div>
+        <div class="small" id="quoteDetails">Connect a demo account to request a quote.</div>
+        <div class="error" id="quoteError" role="alert"></div>
+      </div>
+      <div class="notice">This ticket only requests a price proposal. It cannot buy or open a contract. Real-account trading remains disabled.</div>
+    </div>
+  </section>
+
   <section class="section" id="tools">
     <div class="section-head"><h2>Trading Workspace</h2><span class="small">Development modules</span></div>
     <div class="grid">
@@ -236,6 +275,7 @@ footer{margin-left:0}
     tickSubscriptionSymbol: null,
     accountWs: null,
     balanceSubscription: null,
+    quoteRequestId: null,
     requestId: 10,
     reconnectTimer: null,
     manuallyClosed: false,
@@ -469,6 +509,7 @@ footer{margin-left:0}
     el("tickLog").replaceChildren();
     showError("");
     renderMarkets();
+    updateTicketReady();
 
     if (state.ws && state.ws.readyState === WebSocket.OPEN) {
       try {
@@ -597,13 +638,34 @@ footer{margin-left:0}
         if (state.accountWs !== ws) return;
         el("balanceStatus").textContent = "Demo account connected. Loading balance...";
         ws.send(JSON.stringify({ balance: 1, subscribe: 1, req_id: 71 }));
+        updateTicketReady();
       };
       ws.onmessage = event => {
         if (state.accountWs !== ws) return;
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.error) {
+          if (message.req_id === state.quoteRequestId) {
+            el("quoteError").textContent = message.error.message || "Quote request failed.";
+            el("quoteDetails").textContent = "Deriv did not return a quote.";
+            return;
+          }
           el("balanceStatus").textContent = message.error.message || "Balance request failed.";
+          return;
+        }
+        if (message.msg_type === "proposal" && message.proposal) {
+          const p = message.proposal;
+          const currency = p.currency || "USD";
+          const ask = Number(p.ask_price);
+          const payout = Number(p.payout);
+          el("quotePrice").textContent = Number.isFinite(ask)
+            ? new Intl.NumberFormat(undefined,{style:"currency",currency}).format(ask) : "Quote received";
+          el("quoteDetails").textContent =
+            (p.contract_type || "Contract") + " · Stake " +
+            (Number.isFinite(ask) ? ask.toFixed(2) : "—") +
+            (Number.isFinite(payout) ? " · Potential payout " + payout.toFixed(2) + " " + currency : "") +
+            " · " + (p.spot ? "Entry price " + p.spot : "Indicative price only");
+          el("quoteError").textContent = "";
           return;
         }
         if (message.msg_type === "balance" && message.balance) {
@@ -623,6 +685,59 @@ footer{margin-left:0}
     } finally {
       button.disabled = !el("accountSelect").selectedOptions[0]?.textContent.toLowerCase().startsWith("demo");
       button.textContent = "Connect demo balance";
+      updateTicketReady();
+    }
+  }
+
+  function updateTicketReady() {
+    const ready = Boolean(state.accountWs && state.accountWs.readyState === WebSocket.OPEN &&
+      el("accountSelect").selectedOptions[0]?.textContent.toLowerCase().startsWith("demo") &&
+      state.selected);
+    el("quoteRiseBtn").disabled = !ready;
+    el("quoteFallBtn").disabled = !ready;
+    el("ticketMarket").textContent = state.selected || "Choose a market";
+    el("ticketAccount").textContent = el("accountSelect").selectedOptions[0]?.textContent || "Demo account required";
+    el("quoteDetails").textContent = ready ? "Ready to request a demo quote." : "Connect a demo account and select a market.";
+  }
+
+  function requestDemoQuote(direction) {
+    const ws = state.accountWs;
+    const stake = Number(el("ticketStake").value);
+    const accountLabel = el("accountSelect").selectedOptions[0]?.textContent || "";
+    if (!ws || ws.readyState !== WebSocket.OPEN || !accountLabel.toLowerCase().startsWith("demo")) {
+      el("quoteError").textContent = "Connect a demo account first.";
+      return;
+    }
+    if (!state.selected) {
+      el("quoteError").textContent = "Choose a synthetic market first.";
+      return;
+    }
+    if (!Number.isFinite(stake) || stake < 0.35 || stake > 0.5) {
+      el("quoteError").textContent = "For this preview, stake must be between 0.35 and 0.50 USD.";
+      return;
+    }
+    const currencyMatch = accountLabel.match(/·\s*([A-Z]{3})\s*$/);
+    const currency = currencyMatch ? currencyMatch[1] : "USD";
+    const requestId = ++state.requestId + 1000;
+    state.quoteRequestId = requestId;
+    el("quotePrice").textContent = "Requesting...";
+    el("quoteDetails").textContent = "Waiting for Deriv's indicative price...";
+    el("quoteError").textContent = "";
+    const request = {
+      proposal: 1,
+      amount: stake,
+      basis: "stake",
+      contract_type: direction === "RISE" ? "CALL" : "PUT",
+      currency,
+      duration: 1,
+      duration_unit: "m",
+      underlying_symbol: state.selected,
+      req_id: requestId
+    };
+    try {
+      ws.send(JSON.stringify(request));
+    } catch (error) {
+      el("quoteError").textContent = error.message || "Could not send quote request.";
     }
   }
 
@@ -697,6 +812,9 @@ footer{margin-left:0}
 
   el("loadAccountsBtn").addEventListener("click", loadDerivAccounts);
   el("balanceConnectBtn").addEventListener("click", connectDemoBalance);
+  el("quoteRiseBtn").addEventListener("click", () => requestDemoQuote("RISE"));
+  el("quoteFallBtn").addEventListener("click", () => requestDemoQuote("FALL"));
+  el("accountSelect").addEventListener("change", updateTicketReady);
   el("connectBtn").addEventListener("click", startDerivLogin);
   finishDerivLogin();
   el("marketSearch").addEventListener("input", renderMarkets);
