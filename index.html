@@ -254,7 +254,7 @@ footer{margin-left:0}
   </section>
 
   <div class="notice">
-    <strong>Market-data mode:</strong> This page connects to Deriv's public market-data service. It does not log into a trading account, read balances, or place trades. Trading modules remain inactive until secure account authentication and execution are implemented and tested.
+    <strong>Execution status:</strong> Public Synthetic Indices market data and authenticated account balance connections are available. A manually confirmed DEMO Rise/Fall purchase flow is under controlled testing. REAL-account purchases and automated bots remain disabled until demo execution, monitoring, settlement, and risk controls are fully verified.
   </div>
 </main>
 
@@ -563,6 +563,10 @@ footer{margin-left:0}
   }
 
   async function loadDerivAccounts() {
+    if (state.tradeInFlight || state.activeContractId) {
+      el("accountStatus").textContent = "Account refresh is paused while a demo contract is pending. Reconnect the same account and wait for settlement first.";
+      return;
+    }
     const button = el("loadAccountsBtn");
     const select = el("accountSelect");
     disconnectDemoBalance("Refreshing account list...");
@@ -618,6 +622,7 @@ footer{margin-left:0}
     state.accountConnectionAttempt = (state.accountConnectionAttempt || 0) + 1;
     const old = state.accountWs;
     state.accountWs = null;
+    state.connectedAccountId = null;
     state.balanceSubscription = null;
     state.quoteRequestId = null;
     state.quoteProposal = null;
@@ -636,7 +641,12 @@ footer{margin-left:0}
   }
 
   function handleAccountChange() {
-    disconnectDemoBalance("Account changed. Reconnect the selected demo account.");
+    if ((state.tradeInFlight || state.activeContractId) && state.connectedAccountId) {
+      el("accountSelect").value = state.connectedAccountId;
+      el("accountStatus").textContent = "Account switching is locked while a demo contract is pending.";
+      return;
+    }
+    disconnectDemoBalance("Account changed. Reconnect the selected account.");
     showSelectedAccount();
   }
 
@@ -687,8 +697,18 @@ footer{margin-left:0}
       state.accountWs = ws;
       ws.onopen = () => {
         if (state.accountWs !== ws) return;
-        el("balanceStatus").textContent = "Demo account connected. Loading balance...";
+        state.connectedAccountId = accountId;
+        el("balanceStatus").textContent = selectedType.toUpperCase() + " account connected. Loading balance...";
         ws.send(JSON.stringify({ balance: 1, subscribe: 1, req_id: 71 }));
+        if (state.activeContractId) {
+          state.contractRequestId = ++state.requestId + 3000;
+          ws.send(JSON.stringify({
+            proposal_open_contract: 1,
+            contract_id: state.activeContractId,
+            subscribe: 1,
+            req_id: state.contractRequestId
+          }));
+        }
         updateTicketReady();
       };
       ws.onmessage = event => {
@@ -790,7 +810,7 @@ footer{margin-left:0}
           const currency = message.balance.currency || "USD";
           if (Number.isFinite(amount)) {
             el("accountBalance").textContent = new Intl.NumberFormat(undefined, {style:"currency",currency}).format(amount);
-            el("balanceStatus").textContent = "Live demo balance · " + (message.balance.loginid || accountId);
+            el("balanceStatus").textContent = selectedType.toUpperCase() + " balance · " + (message.balance.loginid || accountId);
           }
           if (message.subscription && message.subscription.id) state.balanceSubscription = message.subscription.id;
         }
