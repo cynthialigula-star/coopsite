@@ -431,17 +431,7 @@ footer{margin-left:0}
           min: durationToSeconds(item.min_contract_duration),
           max: durationToSeconds(item.max_contract_duration)
         }));
-      const hasDurationMetadata = state.durationRules.some(rule =>
-        Number.isFinite(rule.min) && Number.isFinite(rule.max));
-      const selectedSeconds = Number(el("ticketDuration").value) * 60;
-      const supportsSelectedDuration = !hasDurationMetadata || state.durationRules.some(rule =>
-        Number.isFinite(rule.min) && Number.isFinite(rule.max) &&
-        rule.min <= selectedSeconds && rule.max >= selectedSeconds);
-      el("quoteDetails").textContent = supportsSelectedDuration
-        ? "Duration details loaded. Deriv will confirm your selected duration when you request a quote."
-        : "Deriv lists no " + el("ticketDuration").value + "-minute Rise/Fall contract for this market. Try the other duration or another Synthetic Index.";
-      el("quoteRiseBtn").disabled = !supportsSelectedDuration;
-      el("quoteFallBtn").disabled = !supportsSelectedDuration;
+      refreshDurationAvailability();
       return;
     }
 
@@ -598,6 +588,35 @@ footer{margin-left:0}
     const amount = Number(match[1]);
     const unit = match[2].toLowerCase();
     return amount * ({ s: 1, m: 60, h: 3600, d: 86400 }[unit]);
+  }
+
+  function supportsDirectionDuration(contractType) {
+    if (!Array.isArray(state.durationRules)) return false;
+    const seconds = Number(el("ticketDuration").value) * 60;
+    return state.durationRules.some(rule => rule.contractType === contractType &&
+      Number.isFinite(rule.min) && Number.isFinite(rule.max) &&
+      rule.min <= seconds && rule.max >= seconds);
+  }
+
+  function refreshDurationAvailability() {
+    const checked = Array.isArray(state.durationRules);
+    const riseAvailable = checked && supportsDirectionDuration("CALL");
+    const fallAvailable = checked && supportsDirectionDuration("PUT");
+    const accountReady = Boolean(state.accountWs && state.accountWs.readyState === WebSocket.OPEN &&
+      (el("accountSelect").selectedOptions[0]?.textContent || "").toLowerCase().startsWith("demo") &&
+      state.demoPortfolioReady && state.selected && !state.tradeInFlight && !state.activeContractId);
+    el("quoteRiseBtn").disabled = !(accountReady && riseAvailable);
+    el("quoteFallBtn").disabled = !(accountReady && fallAvailable);
+    if (checked && !riseAvailable && !fallAvailable) {
+      el("quoteDetails").textContent = "Deriv lists no Rise or Fall contract for " +
+        el("ticketDuration").value + " minute(s) on this market. Choose another duration or Synthetic Index.";
+    } else if (checked && !riseAvailable) {
+      el("quoteDetails").textContent = "Rise is unavailable for this duration on this market. Fall may be available.";
+    } else if (checked && !fallAvailable) {
+      el("quoteDetails").textContent = "Fall is unavailable for this duration on this market. Rise may be available.";
+    } else if (checked) {
+      el("quoteDetails").textContent = "Selected duration is listed for Rise and Fall. Deriv will confirm each quote.";
+    }
   }
 
   function addTick(quote, epoch) {
@@ -1007,9 +1026,11 @@ footer{margin-left:0}
     const durationChecked = Array.isArray(state.durationRules);
     const riseReady = accountReady && durationChecked;
     const fallReady = accountReady && durationChecked;
-    el("quoteRiseBtn").disabled = !riseReady;
-    el("quoteFallBtn").disabled = !fallReady;
-    const ready = riseReady || fallReady;
+    const riseAvailable = durationChecked && supportsDirectionDuration("CALL");
+    const fallAvailable = durationChecked && supportsDirectionDuration("PUT");
+    el("quoteRiseBtn").disabled = !(riseReady && riseAvailable);
+    el("quoteFallBtn").disabled = !(fallReady && fallAvailable);
+    const ready = (riseReady && riseAvailable) || (fallReady && fallAvailable);
     const quoteValid = Boolean(state.quoteProposal && state.quoteContext &&
       state.quoteContext.accountId === el("accountSelect").value &&
       state.quoteContext.market === state.selected &&
@@ -1122,7 +1143,7 @@ footer{margin-left:0}
     const durationSeconds = durationMinutes * 60;
     const directionRules = state.durationRules.filter(rule => rule.contractType === contractType &&
       Number.isFinite(rule.min) && Number.isFinite(rule.max));
-    if (directionRules.length && !directionRules.some(rule =>
+    if (!directionRules.some(rule =>
         rule.min <= durationSeconds && rule.max >= durationSeconds)) {
       el("quoteError").textContent = "Deriv does not list " + durationMinutes +
         "-minute " + direction + " contracts for this market. Choose the other duration or another Synthetic Index.";
@@ -1241,6 +1262,16 @@ footer{margin-left:0}
 
   el("loadAccountsBtn").addEventListener("click", loadDerivAccounts);
   el("balanceConnectBtn").addEventListener("click", connectDemoBalance);
+  el("ticketDuration").addEventListener("change", () => {
+    clearTimeout(state.quoteTimer);
+    state.quoteRequestId = null;
+    state.quoteProposal = null;
+    state.quoteContext = null;
+    el("quotePrice").textContent = "—";
+    el("quoteError").textContent = "";
+    refreshDurationAvailability();
+    updateTicketReady();
+  });
   el("quoteRiseBtn").addEventListener("click", () => requestDemoQuote("RISE"));
   el("quoteFallBtn").addEventListener("click", () => requestDemoQuote("FALL"));
   el("buyDemoBtn").addEventListener("click", buyDemoContract);
