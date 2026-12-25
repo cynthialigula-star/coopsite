@@ -398,7 +398,75 @@ footer{border-top:1px solid var(--line);padding:20px 5%;color:var(--muted);font-
     }
   }
 
-  el("connectBtn").addEventListener("click", connect);
+  async function startDerivLogin() {
+    const button = el("connectBtn");
+    button.disabled = true;
+    button.textContent = "Opening Deriv...";
+    showError("");
+    try {
+      window.location.assign("/api/auth?action=start");
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = "Connect Deriv Account";
+      showError(error.message || "Could not start Deriv login.");
+    }
+  }
+
+  async function finishDerivLogin() {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const oauthState = params.get("state");
+    const oauthError = params.get("error");
+    if (oauthError) {
+      history.replaceState({}, document.title, window.location.pathname);
+      showError("Deriv login was not completed. Please try again.");
+      return;
+    }
+    if (code || oauthState) {
+      history.replaceState({}, document.title, window.location.pathname);
+      const button = el("connectBtn");
+      button.disabled = true;
+      button.textContent = "Verifying...";
+      try {
+        const response = await fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ code, state: oauthState })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.authenticated) {
+          throw new Error(result.error || "Deriv login verification failed.");
+        }
+        button.textContent = "Deriv Account Connected";
+        button.classList.add("success");
+        el("connectionDetail").textContent = "Deriv account login verified. Market data remains public.";
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = "Connect Deriv Account";
+        showError(error.message || "Could not verify Deriv login.");
+      }
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/auth?action=status", {
+        credentials: "same-origin",
+        cache: "no-store"
+      });
+      const result = await response.json();
+      if (response.ok && result.authenticated) {
+        el("connectBtn").textContent = "Deriv Account Connected";
+        el("connectBtn").classList.add("success");
+        el("connectionDetail").textContent = "Deriv account login verified. Market data remains public.";
+      }
+    } catch {
+      // Public market data can still be used if the account status check fails.
+    }
+  }
+
+  el("connectBtn").addEventListener("click", startDerivLogin);
+  finishDerivLogin();
   el("marketSearch").addEventListener("input", renderMarkets);
 
   window.addEventListener("online", () => {
