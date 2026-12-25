@@ -233,8 +233,10 @@ footer{margin-left:0}
         <div class="metric" id="quotePrice">—</div>
         <div class="small" id="quoteDetails">Connect a demo account to request a quote.</div>
         <div class="error" id="quoteError" role="alert"></div>
+        <button class="btn primary" id="buyDemoBtn" type="button" disabled style="margin-top:12px;width:100%">Confirm & Buy DEMO</button>
+        <div class="small" id="tradeStatus" aria-live="polite" style="margin-top:12px">No demo contract placed.</div>
       </div>
-      <div class="notice">This ticket only requests a price proposal. It cannot buy or open a contract. Real-account trading remains disabled.</div>
+      <div class="notice">Demo execution only. Every purchase requires a separate confirmation. Real-account purchases and automated trading remain locked until demo execution and settlement are tested.</div>
     </div>
   </section>
 
@@ -277,6 +279,13 @@ footer{margin-left:0}
     balanceSubscription: null,
     quoteRequestId: null,
     quoteTimer: null,
+    quoteProposal: null,
+    quoteContext: null,
+    tradeInFlight: false,
+    activeContractId: null,
+    buyRequestId: null,
+    contractRequestId: null,
+    accountConnectionAttempt: 0,
     requestId: 10,
     reconnectTimer: null,
     manuallyClosed: false,
@@ -504,6 +513,9 @@ footer{margin-left:0}
     state.selected = symbol;
     clearTimeout(state.quoteTimer);
     state.quoteRequestId = null;
+    state.quoteProposal = null;
+    state.quoteContext = null;
+    el("buyDemoBtn").disabled = true;
     el("quotePrice").textContent = "—";
     el("quoteError").textContent = "";
     el("quoteDetails").textContent = "Market changed. Request a fresh quote.";
@@ -608,6 +620,9 @@ footer{margin-left:0}
     state.accountWs = null;
     state.balanceSubscription = null;
     state.quoteRequestId = null;
+    state.quoteProposal = null;
+    state.quoteContext = null;
+    el("buyDemoBtn").disabled = true;
     clearTimeout(state.quoteTimer);
     if (old) {
       try { old.close(1000, "Account selection changed"); } catch {}
@@ -689,6 +704,41 @@ footer{margin-left:0}
           el("balanceStatus").textContent = message.error.message || "Balance request failed.";
           return;
         }
+        if (message.msg_type === "buy" && message.req_id === state.buyRequestId) {
+          state.buyRequestId = null;
+          const contractId = Number(message.buy && message.buy.contract_id);
+          if (!Number.isSafeInteger(contractId) || contractId <= 0) {
+            state.tradeInFlight = false;
+            el("tradeStatus").textContent = "Deriv response did not include a valid contract ID. Check your Deriv account before retrying.";
+            return;
+          }
+          state.activeContractId = contractId;
+          el("tradeStatus").textContent = "DEMO contract #" + contractId + " purchased. Waiting for settlement...";
+          state.contractRequestId = ++state.requestId + 3000;
+          ws.send(JSON.stringify({
+            proposal_open_contract: 1,
+            contract_id: contractId,
+            subscribe: 1,
+            req_id: state.contractRequestId
+          }));
+          return;
+        }
+        if (message.msg_type === "proposal_open_contract" && message.proposal_open_contract) {
+          const contract = message.proposal_open_contract;
+          if (Number(contract.contract_id) !== state.activeContractId) return;
+          const profit = Number(contract.profit);
+          const status = contract.status || (contract.is_sold ? "sold" : "open");
+          const resultText = "DEMO contract #" + contract.contract_id + " · " + status +
+            (Number.isFinite(profit) ? " · P/L " + profit.toFixed(2) + " " + (contract.currency || "USD") : "");
+          el("tradeStatus").textContent = resultText;
+          if (contract.is_sold || status === "won" || status === "lost" || status === "sold") {
+            state.activeContractId = null;
+            state.tradeInFlight = false;
+            el("tradeStatus").textContent = resultText + " · Settled. You may request another quote.";
+            updateTicketReady();
+          }
+          return;
+        }
         if (message.msg_type === "proposal" && message.proposal && message.req_id === state.quoteRequestId) {
           clearTimeout(state.quoteTimer);
           const p = message.proposal;
@@ -703,6 +753,23 @@ footer{margin-left:0}
             (Number.isFinite(payout) ? " · Potential payout " + payout.toFixed(2) + " " + currency : "") +
             " · " + (p.spot ? "Entry price " + p.spot : "Indicative price only");
           el("quoteError").textContent = "";
+          const accountType = (el("accountSelect").selectedOptions[0]?.textContent || "").toLowerCase().split(" · ")[0];
+          const askPrice = Number(p.ask_price);
+          if (accountType === "demo" && typeof p.id === "string" && p.id.length > 0 &&
+              Number.isFinite(askPrice) && askPrice > 0) {
+            state.quoteProposal = { id: p.id, askPrice, currency, direction: p.contract_type };
+            state.quoteContext = {
+              accountId: el("accountSelect").value,
+              market: state.selected,
+              stake: Number(el("ticketStake").value),
+              createdAt: Date.now()
+            };
+            el("buyDemoBtn").disabled = Boolean(state.tradeInFlight || state.activeContractId);
+          } else {
+            state.quoteProposal = null;
+            state.quoteContext = null;
+            el("buyDemoBtn").disabled = true;
+          }
           return;
         }
         if (message.msg_type === "balance" && message.balance) {
@@ -731,14 +798,79 @@ footer{margin-left:0}
   }
 
   function updateTicketReady() {
+    const accountType = (el("accountSelect").selectedOptions[0]?.textContent || "").toLowerCase().split(" · ")[0];
     const ready = Boolean(state.accountWs && state.accountWs.readyState === WebSocket.OPEN &&
-      el("accountSelect").selectedOptions[0]?.textContent.toLowerCase().startsWith("demo") &&
-      state.selected);
+      accountType === "demo" && state.selected && !state.tradeInFlight && !state.activeContractId);
     el("quoteRiseBtn").disabled = !ready;
     el("quoteFallBtn").disabled = !ready;
+    const quoteValid = Boolean(state.quoteProposal && state.quoteContext &&
+      state.quoteContext.accountId === el("accountSelect").value &&
+      state.quoteContext.market === state.selected &&
+      state.quoteContext.stake === Number(el("ticketStake").value) &&
+      Date.now() - state.quoteContext.createdAt < 20000 &&
+      accountType === "demo" && state.accountWs && state.accountWs.readyState === WebSocket.OPEN &&
+      !state.tradeInFlight && !state.activeContractId);
+    el("buyDemoBtn").disabled = !quoteValid;
     el("ticketMarket").textContent = state.selected || "Choose a market";
     el("ticketAccount").textContent = el("accountSelect").selectedOptions[0]?.textContent || "Demo account required";
     el("quoteDetails").textContent = ready ? "Ready to request a demo quote." : "Connect a demo account and select a market.";
+  }
+
+  function buyDemoContract() {
+    const ws = state.accountWs;
+    const option = el("accountSelect").selectedOptions[0];
+    const accountType = (option?.textContent || "").toLowerCase().split(" · ")[0];
+    const proposal = state.quoteProposal;
+    const context = state.quoteContext;
+    const stake = Number(el("ticketStake").value);
+    if (accountType !== "demo" || !ws || ws.readyState !== WebSocket.OPEN ||
+        !proposal || !context || context.accountId !== el("accountSelect").value ||
+        context.market !== state.selected || context.stake !== stake ||
+        Date.now() - context.createdAt >= 20000 ||
+        !Number.isFinite(stake) || stake < 0.35 || stake > 0.50 ||
+        state.tradeInFlight || state.activeContractId || state.buyRequestId) {
+      el("tradeStatus").textContent = "Quote expired or account changed. Request a fresh demo quote.";
+      state.quoteProposal = null;
+      state.quoteContext = null;
+      el("buyDemoBtn").disabled = true;
+      return;
+    }
+    const ask = Number(proposal.askPrice);
+    const currency = proposal.currency || "USD";
+    const confirmed = window.confirm(
+      "DEMO PURCHASE CONFIRMATION\n\n" +
+      "Account: " + option.textContent + "\n" +
+      "Market: " + context.market + "\n" +
+      "Contract: " + (proposal.direction || "Rise/Fall") + "\n" +
+      "Maximum stake: " + ask.toFixed(2) + " " + currency + "\n\n" +
+      "This uses virtual demo funds only. Continue?"
+    );
+    if (!confirmed) return;
+    state.tradeInFlight = true;
+    state.quoteProposal = null;
+    state.quoteContext = null;
+    el("buyDemoBtn").disabled = true;
+    el("quoteRiseBtn").disabled = true;
+    el("quoteFallBtn").disabled = true;
+    el("tradeStatus").textContent = "Sending one confirmed demo purchase request...";
+    const requestId = ++state.requestId + 4000;
+    state.buyRequestId = requestId;
+    try {
+      ws.send(JSON.stringify({ buy: proposal.id, price: ask, req_id: requestId }));
+      setTimeout(() => {
+        if (state.buyRequestId === requestId) {
+          state.buyRequestId = null;
+          state.tradeInFlight = false;
+          el("tradeStatus").textContent = "No purchase confirmation received. Check Deriv's open positions and statement before trying again.";
+          updateTicketReady();
+        }
+      }, 12000);
+    } catch (error) {
+      state.buyRequestId = null;
+      state.tradeInFlight = false;
+      el("tradeStatus").textContent = error.message || "Could not send demo purchase.";
+      updateTicketReady();
+    }
   }
 
   function requestDemoQuote(direction) {
@@ -759,6 +891,9 @@ footer{margin-left:0}
     }
     const currencyMatch = accountLabel.match(/·\s*([A-Z]{3})\s*$/);
     const currency = currencyMatch ? currencyMatch[1] : "USD";
+    state.quoteProposal = null;
+    state.quoteContext = null;
+    el("buyDemoBtn").disabled = true;
     const requestId = ++state.requestId + 1000;
     state.quoteRequestId = requestId;
     clearTimeout(state.quoteTimer);
@@ -863,6 +998,7 @@ footer{margin-left:0}
   el("balanceConnectBtn").addEventListener("click", connectDemoBalance);
   el("quoteRiseBtn").addEventListener("click", () => requestDemoQuote("RISE"));
   el("quoteFallBtn").addEventListener("click", () => requestDemoQuote("FALL"));
+  el("buyDemoBtn").addEventListener("click", buyDemoContract);
   el("accountSelect").addEventListener("change", handleAccountChange);
   el("connectBtn").addEventListener("click", startDerivLogin);
   finishDerivLogin();
