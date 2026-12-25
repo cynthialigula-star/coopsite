@@ -735,8 +735,13 @@ footer{margin-left:0}
         if (message.msg_type === "portfolio" && message.req_id === state.portfolioRequestId) {
           const contracts = message.portfolio && Array.isArray(message.portfolio.contracts)
             ? message.portfolio.contracts : [];
-          state.openContractIds = new Set(contracts.map(item => Number(item.contract_id))
-            .filter(id => Number.isSafeInteger(id) && id > 0));
+          const portfolioIds = contracts.map(item => Number(item.contract_id))
+            .filter(id => Number.isSafeInteger(id) && id > 0);
+          if (state.activeContractId || state.buyRequestId) {
+            portfolioIds.forEach(id => state.openContractIds.add(id));
+          } else {
+            state.openContractIds = new Set(portfolioIds);
+          }
           state.activeContractId = state.openContractIds.size ? [...state.openContractIds][0] : null;
           state.tradeInFlight = state.openContractIds.size > 0;
           if (state.tradeInFlight) {
