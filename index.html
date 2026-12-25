@@ -719,12 +719,21 @@ footer{margin-left:0}
       detail.textContent = "Select an account to view its details.";
       return;
     }
-    detail.textContent = "Selected: " + option.textContent + ". Balance streaming is available for verified demo and real accounts; contract purchases remain disabled.";
     const accountType = option.textContent.toLowerCase().split(" · ")[0];
+    const socket = state.accountConnections.get(option.value);
+    state.accountWs = socket && socket.readyState === WebSocket.OPEN ? socket : null;
+    state.connectedAccountId = state.accountWs ? option.value : null;
+    detail.textContent = "Selected: " + option.textContent + ". Demo and real balance streams are maintained independently while CoopSite is open.";
     el("balanceConnectBtn").disabled = !["demo", "real"].includes(accountType);
-    el("balanceConnectBtn").textContent = accountType === "real" ? "Connect REAL balance" : "Connect DEMO balance";
-    el("accountBalance").textContent = "—";
-    el("balanceStatus").textContent = "Balance stream not connected";
+    el("balanceConnectBtn").textContent = state.accountWs
+      ? accountType.toUpperCase() + " account connected"
+      : (accountType === "real" ? "Connect REAL balance" : "Connect DEMO balance");
+    if (!state.accountWs) {
+      el("accountBalance").textContent = "—";
+      el("balanceStatus").textContent = "This account is not connected yet.";
+    } else {
+      el("balanceStatus").textContent = accountType.toUpperCase() + " balance stream connected.";
+    }
   }
 
 
