@@ -120,6 +120,39 @@ export default async function handler(req, res) {
       });
     }
 
+    if (req.method === "GET" && action === "accounts") {
+      const saved = readCookie(req, COOKIE_NAME);
+      if (!saved) return sendJson(res, 401, { error: "Please connect your Deriv account first." });
+      const session = decrypt(saved);
+      if (!session.accessToken || !session.expiresAt || session.expiresAt <= Date.now()) {
+        return sendJson(res, 401, { error: "Your Deriv session has expired. Please reconnect." }, {
+          "Set-Cookie": `${COOKIE_BASE}; Max-Age=0`
+        });
+      }
+
+      const accountsResponse = await fetch("https://api.derivws.com/trading/v1/options/accounts", {
+        method: "GET",
+        headers: {
+          "Authorization": `Bearer ${session.accessToken}`,
+          "Accept": "application/json"
+        },
+        signal: AbortSignal.timeout(10000)
+      });
+      const accountsData = await accountsResponse.json();
+      if (!accountsResponse.ok) {
+        const status = accountsResponse.status === 401 ? 401 :
+          accountsResponse.status === 403 ? 403 : 502;
+        return sendJson(res, status, {
+          error: status === 401
+            ? "Deriv rejected the saved session. Please reconnect."
+            : status === 403
+              ? "Deriv did not grant permission to read account details."
+              : "Could not retrieve Deriv accounts. Please try again."
+        });
+      }
+      return sendJson(res, 200, { success: true, data: accountsData.data ?? [] });
+    }
+
     if (req.method === "POST") {
       const origin = req.headers.origin;
       const requestOrigin = `https://${req.headers.host}`;
