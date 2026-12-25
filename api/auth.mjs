@@ -201,8 +201,17 @@ export default async function handler(req, res) {
       );
       const otpPayload = await otpResponse.json();
       const wsUrl = otpPayload && otpPayload.data && otpPayload.data.url;
-      if (!otpResponse.ok || typeof wsUrl !== "string" || !wsUrl.startsWith("wss://api.derivws.com/")) {
-        return sendJson(res, 502, { error: "Deriv could not create a secure demo connection. Please try again." });
+      const expectedWsPath = `/trading/v1/options/ws/${accountType}`;
+      let validWsUrl = false;
+      try {
+        const parsedWsUrl = new URL(wsUrl);
+        validWsUrl = parsedWsUrl.protocol === "wss:" &&
+          parsedWsUrl.hostname === "api.derivws.com" &&
+          parsedWsUrl.pathname === expectedWsPath &&
+          Boolean(parsedWsUrl.searchParams.get("otp"));
+      } catch {}
+      if (!otpResponse.ok || !validWsUrl) {
+        return sendJson(res, 502, { error: "Deriv could not create the expected secure account connection. Please try again." });
       }
       return sendJson(res, 200, { success: true, url: wsUrl, account_type: accountType });
     }
