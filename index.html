@@ -878,6 +878,9 @@ footer{margin-left:0}
             (Number.isFinite(profit) ? " · P/L " + profit.toFixed(2) + " " + (contract.currency || "USD") : "");
           el("tradeStatus").textContent = resultText;
           if (contract.is_sold || contract.is_expired || status === "won" || status === "lost" || status === "sold" || status === "expired") {
+            if (message.subscription && message.subscription.id) {
+              try { ws.send(JSON.stringify({ forget: message.subscription.id, req_id: ++state.requestId })); } catch {}
+            }
             state.openContractIds.delete(contractId);
             state.activeContractId = state.openContractIds.size ? [...state.openContractIds][0] : null;
             state.tradeInFlight = state.openContractIds.size > 0;
