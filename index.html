@@ -936,6 +936,7 @@ footer{margin-left:0}
             ? message.portfolio.contracts : [];
           const portfolioIds = contracts.map(item => Number(item.contract_id))
             .filter(id => Number.isSafeInteger(id) && id > 0);
+          portfolioIds.forEach(id => state.contractOwners.set(id, accountId));
           if (state.activeContractId || state.buyRequestId) {
             portfolioIds.forEach(id => state.openContractIds.add(id));
           } else {
