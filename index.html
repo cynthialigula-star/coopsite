@@ -290,6 +290,8 @@ footer{margin-left:0}
     contractRequestId: null,
     portfolioRequestId: null,
     accountConnectionAttempt: 0,
+    accountReconnectTimer: null,
+    accountReconnectAttempts: 0,
     requestId: 10,
     reconnectTimer: null,
     manuallyClosed: false,
@@ -659,6 +661,9 @@ footer{margin-left:0}
 
   function disconnectDemoBalance(message = "Balance stream disconnected.") {
     state.accountConnectionAttempt = (state.accountConnectionAttempt || 0) + 1;
+    clearTimeout(state.accountReconnectTimer);
+    state.accountReconnectTimer = null;
+    state.accountReconnectAttempts = 0;
     const old = state.accountWs;
     state.accountWs = null;
     state.connectedAccountId = null;
@@ -736,6 +741,9 @@ footer{margin-left:0}
       state.accountWs = ws;
       ws.onopen = () => {
         if (state.accountWs !== ws) return;
+        clearTimeout(state.accountReconnectTimer);
+        state.accountReconnectTimer = null;
+        state.accountReconnectAttempts = 0;
         state.connectedAccountId = accountId;
         el("balanceStatus").textContent = selectedType.toUpperCase() + " account connected. Loading balance...";
         ws.send(JSON.stringify({ balance: 1, subscribe: 1, req_id: 71 }));
@@ -884,8 +892,29 @@ footer{margin-left:0}
           if (message.subscription && message.subscription.id) state.balanceSubscription = message.subscription.id;
         }
       };
-      ws.onerror = () => { if (state.accountWs === ws) el("balanceStatus").textContent = "Demo balance connection error. Try reconnecting."; };
-      ws.onclose = () => { if (state.accountWs === ws) { state.accountWs = null; el("balanceStatus").textContent = "Demo balance connection closed."; updateTicketReady(); } };
+      ws.onerror = () => {
+        if (state.accountWs === ws) el("balanceStatus").textContent = "Demo balance connection error. Attempting to reconnect...";
+      };
+      ws.onclose = () => {
+        if (state.accountWs !== ws) return;
+        state.accountWs = null;
+        el("balanceStatus").textContent = "Demo connection closed. Checking whether it can be restored...";
+        updateTicketReady();
+        const sameAccount = state.connectedAccountId === accountId && el("accountSelect").value === accountId;
+        if (sameAccount && state.accountReconnectAttempts < 5) {
+          state.accountReconnectAttempts += 1;
+          const retryNumber = state.accountReconnectAttempts;
+          el("balanceStatus").textContent = "Demo connection lost. Reconnecting (" + retryNumber + "/5)...";
+          state.accountReconnectTimer = setTimeout(() => {
+            if (state.connectedAccountId === accountId && el("accountSelect").value === accountId &&
+                (!state.accountWs || state.accountWs.readyState === WebSocket.CLOSED)) {
+              connectDemoBalance();
+            }
+          }, 2500);
+        } else if (sameAccount) {
+          el("balanceStatus").textContent = "Automatic reconnect paused after 5 attempts. Tap Connect DEMO balance to retry.";
+        }
+      };
     } catch (error) {
       el("balanceStatus").textContent = error.message || "Could not connect demo balance.";
     } finally {
@@ -919,7 +948,21 @@ footer{margin-left:0}
     el("buyDemoBtn").disabled = !quoteValid;
     el("ticketMarket").textContent = state.selected || "Choose a market";
     el("ticketAccount").textContent = el("accountSelect").selectedOptions[0]?.textContent || "Demo account required";
-    el("quoteDetails").textContent = ready ? "Ready to request a demo quote." : "Connect a demo account and select a market.";
+    if (!state.accountWs || state.accountWs.readyState !== WebSocket.OPEN) {
+      el("quoteDetails").textContent = "Demo account connection is offline. CoopSite will try to reconnect.";
+    } else if (accountType !== "demo") {
+      el("quoteDetails").textContent = "Select and connect a DEMO account to trade.";
+    } else if (state.tradeInFlight || state.activeContractId) {
+      el("quoteDetails").textContent = "A demo contract is still open. New purchases unlock after Deriv confirms settlement.";
+    } else if (!state.selected) {
+      el("quoteDetails").textContent = "Choose a Synthetic Index market.";
+    } else if (!durationChecked) {
+      el("quoteDetails").textContent = "Checking this market's available contract durations...";
+    } else if (state.quoteProposal && state.quoteContext) {
+      // Keep the latest quote details visible until it expires or the context changes.
+    } else {
+      el("quoteDetails").textContent = ready ? "Ready to request a demo quote." : "Connect a demo account and select a market.";
+    }
   }
 
   function buyDemoContract() {
