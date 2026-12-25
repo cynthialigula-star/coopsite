@@ -785,12 +785,16 @@ footer{margin-left:0}
           if (state.tradeInFlight) {
             el("tradeStatus").textContent = "Found " + state.openContractIds.size +
               " open position(s) on this account. New purchases are locked until all are settled.";
-            state.contractRequestId = ++state.requestId + 3000;
-            ws.send(JSON.stringify({
-              proposal_open_contract: 1,
-              subscribe: 1,
-              req_id: state.contractRequestId
-            }));
+            for (const contractId of state.openContractIds) {
+              const contractRequestId = ++state.requestId + 3000;
+              state.contractRequestId = contractRequestId;
+              ws.send(JSON.stringify({
+                proposal_open_contract: 1,
+                contract_id: contractId,
+                subscribe: 1,
+                req_id: contractRequestId
+              }));
+            }
           } else {
             el("tradeStatus").textContent = "No open contracts found on the selected account.";
           }
@@ -811,6 +815,7 @@ footer{margin-left:0}
           state.contractRequestId = ++state.requestId + 3000;
           ws.send(JSON.stringify({
             proposal_open_contract: 1,
+            contract_id: contractId,
             subscribe: 1,
             req_id: state.contractRequestId
           }));
