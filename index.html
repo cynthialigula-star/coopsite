@@ -221,7 +221,7 @@ footer{margin-left:0}
         </div>
         <div>
           <label class="small" for="ticketDuration">DURATION</label>
-          <select class="search" id="ticketDuration"><option value="1">1 minute</option></select>
+          <select class="search" id="ticketDuration"><option value="5" selected>5 minutes</option></select>
         </div>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:15px">
@@ -417,10 +417,10 @@ footer{margin-left:0}
       const hasDurationMetadata = state.durationRules.some(rule =>
         Number.isFinite(rule.min) && Number.isFinite(rule.max));
       const supportsMinute = !hasDurationMetadata || state.durationRules.some(rule =>
-        Number.isFinite(rule.min) && Number.isFinite(rule.max) && rule.min <= 60 && rule.max >= 60);
+        Number.isFinite(rule.min) && Number.isFinite(rule.max) && rule.min <= 300 && rule.max >= 300);
       el("quoteDetails").textContent = supportsMinute
-        ? "Duration metadata received. Deriv will confirm the 1-minute contract when you request a quote."
-        : "Deriv explicitly lists no 1-minute Rise/Fall contract for this market. Choose another Synthetic Index.";
+        ? "Duration metadata received. Deriv will confirm the 5-minute contract when you request a quote."
+        : "Deriv explicitly lists no 5-minute Rise/Fall contract for this market. Choose another Synthetic Index.";
       el("quoteRiseBtn").disabled = !supportsMinute;
       el("quoteFallBtn").disabled = !supportsMinute;
       return;
@@ -947,6 +947,7 @@ footer{margin-left:0}
       "DEMO PURCHASE CONFIRMATION\n\n" +
       "Account: " + option.textContent + "\n" +
       "Market: " + context.market + "\n" +
+      "Duration: " + el("ticketDuration").value + " minutes\n" +
       "Contract: " + (proposal.direction || "Rise/Fall") + "\n" +
       "Maximum stake: " + ask.toFixed(2) + " " + currency + "\n\n" +
       "This uses virtual demo funds only. Continue?"
@@ -1000,8 +1001,8 @@ footer{margin-left:0}
     const contractType = direction === "RISE" ? "CALL" : "PUT";
     const durationRule = state.durationRules.find(rule => rule.contractType === contractType);
     if (durationRule && Number.isFinite(durationRule.min) && Number.isFinite(durationRule.max) &&
-        (durationRule.min > 60 || durationRule.max < 60)) {
-      el("quoteError").textContent = "Deriv explicitly lists this contract outside the 1-minute duration range. Select another Synthetic Index.";
+        (durationRule.min > 300 || durationRule.max < 300)) {
+      el("quoteError").textContent = "Deriv explicitly lists this contract outside the 5-minute duration range. Select another Synthetic Index.";
       return;
     }
     if (!Number.isFinite(stake) || stake < 0.35 || stake > 0.5) {
@@ -1032,7 +1033,7 @@ footer{margin-left:0}
       basis: "stake",
       contract_type: contractType,
       currency,
-      duration: 1,
+      duration: Number(el("ticketDuration").value),
       duration_unit: "m",
       underlying_symbol: state.selected,
       req_id: requestId
