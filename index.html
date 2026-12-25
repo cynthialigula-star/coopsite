@@ -292,8 +292,9 @@ footer{margin-left:0}
     contractRequestId: null,
     portfolioRequestId: null,
     accountConnectionAttempt: 0,
-    accountReconnectTimer: null,
-    accountReconnectAttempts: 0,
+    accountAttempts: new Map(),
+    accountReconnectTimers: new Map(),
+    accountReconnectCounts: new Map(),
     requestId: 10,
     reconnectTimer: null,
     manuallyClosed: false,
@@ -666,9 +667,10 @@ footer{margin-left:0}
 
   function disconnectDemoBalance(message = "Balance stream disconnected.") {
     state.accountConnectionAttempt = (state.accountConnectionAttempt || 0) + 1;
-    clearTimeout(state.accountReconnectTimer);
-    state.accountReconnectTimer = null;
-    state.accountReconnectAttempts = 0;
+    for (const timer of state.accountReconnectTimers.values()) clearTimeout(timer);
+    state.accountReconnectTimers.clear();
+    state.accountReconnectCounts.clear();
+    state.accountAttempts.clear();
     const oldConnections = [...state.accountConnections.values()];
     state.accountConnections.clear();
     state.desiredAccounts.clear();
@@ -734,8 +736,8 @@ footer{margin-left:0}
     const selectedType = selectedLabel.toLowerCase().split(" · ")[0];
     if (!accountId || !["demo", "real"].includes(selectedType)) return;
     state.desiredAccounts.add(accountId);
-    const connectionAttempt = (state.accountConnectionAttempt || 0) + 1;
-    state.accountConnectionAttempt = connectionAttempt;
+    const connectionAttempt = (state.accountAttempts.get(accountId) || 0) + 1;
+    state.accountAttempts.set(accountId, connectionAttempt);
     button.disabled = true;
     button.textContent = "Connecting...";
     el("balanceStatus").textContent = "Requesting secure " + selectedType + " account connection...";
@@ -758,7 +760,7 @@ footer{margin-left:0}
         body: JSON.stringify({ account_id: accountId })
       });
       const result = await response.json();
-      if (connectionAttempt !== state.accountConnectionAttempt || accountId !== el("accountSelect").value) return;
+      if (connectionAttempt !== state.accountAttempts.get(accountId) || !state.desiredAccounts.has(accountId)) return;
       if (!response.ok || !result.success || !result.url) throw new Error(result.error || "Could not connect account balance.");
       const ws = new WebSocket(result.url);
       state.accountConnections.set(accountId, ws);
@@ -766,10 +768,11 @@ footer{margin-left:0}
       ws.onopen = () => {
         if (state.accountConnections.get(accountId) !== ws) return;
         if (el("accountSelect").value === accountId) state.accountWs = ws;
-        clearTimeout(state.accountReconnectTimer);
-        state.accountReconnectTimer = null;
-        state.accountReconnectAttempts = 0;
-        state.connectedAccountId = accountId;
+        const retryTimer = state.accountReconnectTimers.get(accountId);
+        if (retryTimer) clearTimeout(retryTimer);
+        state.accountReconnectTimers.delete(accountId);
+        state.accountReconnectCounts.set(accountId, 0);
+        if (el("accountSelect").value === accountId) state.connectedAccountId = accountId;
         el("balanceStatus").textContent = selectedType.toUpperCase() + " account connected. Loading balance...";
         ws.send(JSON.stringify({ balance: 1, subscribe: 1, req_id: 71 }));
         if (selectedType === "demo") {
@@ -929,17 +932,20 @@ footer{margin-left:0}
         if (el("accountSelect").value === accountId) el("balanceStatus").textContent = selectedType.toUpperCase() + " connection closed. Checking whether it can be restored...";
         updateTicketReady();
         const sameAccount = state.desiredAccounts.has(accountId);
-        if (sameAccount && state.accountReconnectAttempts < 5) {
-          state.accountReconnectAttempts += 1;
-          const retryNumber = state.accountReconnectAttempts;
+        const attempts = state.accountReconnectCounts.get(accountId) || 0;
+        if (sameAccount && attempts < 5) {
+          const retryNumber = attempts + 1;
+          state.accountReconnectCounts.set(accountId, retryNumber);
           if (el("accountSelect").value === accountId) el("balanceStatus").textContent = selectedType.toUpperCase() + " connection lost. Reconnecting (" + retryNumber + "/5)...";
-          state.accountReconnectTimer = setTimeout(() => {
+          const retryTimer = setTimeout(() => {
+            state.accountReconnectTimers.delete(accountId);
             if (state.desiredAccounts.has(accountId) && !state.accountConnections.has(accountId)) {
-              connectDemoBalance();
+              connectDemoBalance(accountId);
             }
           }, 2500);
+          state.accountReconnectTimers.set(accountId, retryTimer);
         } else if (sameAccount) {
-          el("balanceStatus").textContent = "Automatic reconnect paused after 5 attempts. Tap Connect DEMO balance to retry.";
+          if (el("accountSelect").value === accountId) el("balanceStatus").textContent = "Automatic reconnect paused after 5 attempts. Tap Connect account balance to retry.";
         }
       };
     } catch (error) {
@@ -947,9 +953,10 @@ footer{margin-left:0}
     } finally {
       const currentLabel = el("accountSelect").selectedOptions[0]?.textContent || "";
       const currentType = currentLabel.toLowerCase().split(" · ")[0];
-      if (connectionAttempt === state.accountConnectionAttempt) {
+      if (accountId === el("accountSelect").value) {
         button.disabled = !["demo", "real"].includes(currentType);
-        button.textContent = currentType === "real" ? "Connect REAL balance" : "Connect DEMO balance";
+        button.textContent = state.accountConnections.get(accountId)?.readyState === WebSocket.OPEN
+          ? "Account connected" : (currentType === "real" ? "Connect REAL balance" : "Connect DEMO balance");
       }
       updateTicketReady();
     }
