@@ -184,8 +184,12 @@ export default async function handler(req, res) {
         (rawAccounts && Array.isArray(rawAccounts.accounts) ? rawAccounts.accounts :
         (rawAccounts && typeof rawAccounts === "object" ? [rawAccounts] : []));
       const selected = accounts.find(item => item && item.account_id === accountId);
-      if (!selected || String(selected.account_type || "").toLowerCase() !== "demo") {
-        return sendJson(res, 403, { error: "For safety, balance connection is currently limited to a verified demo account." });
+      if (!selected) {
+        return sendJson(res, 403, { error: "The selected account does not belong to your authenticated Deriv session." });
+      }
+      const accountType = String(selected.account_type || "").toLowerCase();
+      if (!["demo", "real"].includes(accountType)) {
+        return sendJson(res, 403, { error: "Only verified Deriv demo or real Options accounts can be connected." });
       }
       const otpResponse = await fetch(
         `https://api.derivws.com/trading/v1/options/accounts/${encodeURIComponent(accountId)}/otp`,
@@ -200,7 +204,7 @@ export default async function handler(req, res) {
       if (!otpResponse.ok || typeof wsUrl !== "string" || !wsUrl.startsWith("wss://api.derivws.com/")) {
         return sendJson(res, 502, { error: "Deriv could not create a secure demo connection. Please try again." });
       }
-      return sendJson(res, 200, { success: true, url: wsUrl });
+      return sendJson(res, 200, { success: true, url: wsUrl, account_type: accountType });
     }
 
     if (req.method === "POST") {
