@@ -221,7 +221,7 @@ footer{margin-left:0}
         </div>
         <div>
           <label class="small" for="ticketDuration">DURATION</label>
-          <select class="search" id="ticketDuration"><option value="5" selected>5 minutes</option></select>
+          <select class="search" id="ticketDuration"><option value="1">1 minute</option><option value="5" selected>5 minutes</option></select>
         </div>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:15px">
@@ -406,7 +406,18 @@ footer{margin-left:0}
     if (data.error) {
       const message = (data.error.code ? data.error.code + ": " : "") +
         (data.error.message || "Unknown Deriv API error");
-      showError(message);
+      if (data.req_id === state.quoteRequestId) {
+        clearTimeout(state.quoteTimer);
+        state.quoteRequestId = null;
+        state.quoteProposal = null;
+        state.quoteContext = null;
+        el("quotePrice").textContent = "—";
+        el("quoteError").textContent = message + " Try the other duration or select another Synthetic Index.";
+        el("quoteDetails").textContent = "No contract was purchased. Deriv rejected this quote.";
+        updateTicketReady();
+      } else {
+        showError(message);
+      }
       return;
     }
 
@@ -421,13 +432,15 @@ footer{margin-left:0}
         }));
       const hasDurationMetadata = state.durationRules.some(rule =>
         Number.isFinite(rule.min) && Number.isFinite(rule.max));
-      const supportsMinute = !hasDurationMetadata || state.durationRules.some(rule =>
-        Number.isFinite(rule.min) && Number.isFinite(rule.max) && rule.min <= 300 && rule.max >= 300);
-      el("quoteDetails").textContent = supportsMinute
-        ? "Duration metadata received. Deriv will confirm the 5-minute contract when you request a quote."
-        : "Deriv explicitly lists no 5-minute Rise/Fall contract for this market. Choose another Synthetic Index.";
-      el("quoteRiseBtn").disabled = !supportsMinute;
-      el("quoteFallBtn").disabled = !supportsMinute;
+      const selectedSeconds = Number(el("ticketDuration").value) * 60;
+      const supportsSelectedDuration = !hasDurationMetadata || state.durationRules.some(rule =>
+        Number.isFinite(rule.min) && Number.isFinite(rule.max) &&
+        rule.min <= selectedSeconds && rule.max >= selectedSeconds);
+      el("quoteDetails").textContent = supportsSelectedDuration
+        ? "Duration details loaded. Deriv will confirm your selected duration when you request a quote."
+        : "Deriv lists no " + el("ticketDuration").value + "-minute Rise/Fall contract for this market. Try the other duration or another Synthetic Index.";
+      el("quoteRiseBtn").disabled = !supportsSelectedDuration;
+      el("quoteFallBtn").disabled = !supportsSelectedDuration;
       return;
     }
 
@@ -914,6 +927,7 @@ footer{margin-left:0}
               accountId: el("accountSelect").value,
               market: state.selected,
               stake: Number(el("ticketStake").value),
+              duration: Number(el("ticketDuration").value),
               createdAt: Date.now()
             };
             el("buyDemoBtn").disabled = Boolean(state.tradeInFlight || state.activeContractId);
@@ -988,6 +1002,7 @@ footer{margin-left:0}
       state.quoteContext.accountId === el("accountSelect").value &&
       state.quoteContext.market === state.selected &&
       state.quoteContext.stake === Number(el("ticketStake").value) &&
+      state.quoteContext.duration === Number(el("ticketDuration").value) &&
       Date.now() - state.quoteContext.createdAt < 20000 &&
       accountType === "demo" && state.accountWs && state.accountWs.readyState === WebSocket.OPEN &&
       !state.tradeInFlight && !state.activeContractId);
@@ -1021,6 +1036,7 @@ footer{margin-left:0}
     if (accountType !== "demo" || !ws || ws.readyState !== WebSocket.OPEN ||
         !proposal || !context || context.accountId !== el("accountSelect").value ||
         context.market !== state.selected || context.stake !== stake ||
+        context.duration !== Number(el("ticketDuration").value) ||
         Date.now() - context.createdAt >= 20000 ||
         !Number.isFinite(stake) || stake < 0.35 || stake > 0.50 ||
         state.tradeInFlight || state.activeContractId || state.buyRequestId) {
@@ -1088,7 +1104,18 @@ footer{margin-left:0}
       return;
     }
     const contractType = direction === "RISE" ? "CALL" : "PUT";
-    // Let Deriv's proposal response validate the selected duration; metadata can vary by contract family.
+    const durationMinutes = Number(el("ticketDuration").value);
+    const durationSeconds = durationMinutes * 60;
+    const directionRules = state.durationRules.filter(rule => rule.contractType === contractType &&
+      Number.isFinite(rule.min) && Number.isFinite(rule.max));
+    if (directionRules.length && !directionRules.some(rule =>
+        rule.min <= durationSeconds && rule.max >= durationSeconds)) {
+      el("quoteError").textContent = "Deriv does not list " + durationMinutes +
+        "-minute " + direction + " contracts for this market. Choose the other duration or another Synthetic Index.";
+      el("quoteDetails").textContent = "No trade was placed. The selected duration is unavailable for this market.";
+      return;
+    }
+    // Deriv remains the final authority; a proposal can still be rejected for market-specific restrictions.
     if (!Number.isFinite(stake) || stake < 0.35 || stake > 0.5) {
       el("quoteError").textContent = "For this preview, stake must be between 0.35 and 0.50 USD.";
       return;
@@ -1117,7 +1144,7 @@ footer{margin-left:0}
       basis: "stake",
       contract_type: contractType,
       currency,
-      duration: Number(el("ticketDuration").value),
+      duration: durationMinutes,
       duration_unit: "m",
       underlying_symbol: state.selected,
       req_id: requestId
