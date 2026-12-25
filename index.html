@@ -152,6 +152,7 @@ footer{border-top:1px solid var(--line);padding:20px 5%;color:var(--muted);font-
     markets: [],
     selected: null,
     tickSubscription: null,
+    tickSubscriptionSymbol: null,
     requestId: 10,
     reconnectTimer: null,
     manuallyClosed: false,
@@ -285,20 +286,33 @@ footer{border-top:1px solid var(--line);padding:20px 5%;color:var(--muted);font-
       return;
     }
 
+    if (data.msg_type === "tick" && data.subscription && data.subscription.id) {
+      const subscribedSymbol = data.echo_req && data.echo_req.ticks
+        ? data.echo_req.ticks
+        : (data.tick && (data.tick.underlying_symbol || data.tick.symbol));
+      if (subscribedSymbol === state.selected) {
+        state.tickSubscription = data.subscription.id;
+        state.tickSubscriptionSymbol = subscribedSymbol;
+      } else {
+        try { send({ forget: data.subscription.id, req_id: ++state.requestId }); } catch {}
+      }
+    }
+
     if (data.msg_type === "tick" && data.tick) {
       const tick = data.tick;
       const quote = Number(tick.quote);
       if (!Number.isFinite(quote)) return;
 
-      const symbol = tick.underlying_symbol || tick.symbol || state.selected;
-      if (symbol !== state.selected) return;
+      const symbol = tick.underlying_symbol || tick.symbol ||
+        (data.echo_req && data.echo_req.ticks);
+      if (symbol && symbol !== state.selected) return;
+      if (!symbol && state.tickSubscriptionSymbol !== state.selected) return;
 
       const digits = state.markets.find(m => m.underlying_symbol === state.selected);
-      const precision = digits && Number.isInteger(digits.pip_size)
-        ? 2
-        : (digits && Number.isFinite(Number(digits.pip_size))
-          ? Math.max(0, Math.min(8, Math.round(-Math.log10(Number(digits.pip_size)))))
-          : 4);
+      const pipSize = digits ? Number(digits.pip_size) : NaN;
+      const precision = Number.isFinite(pipSize) && pipSize > 0
+        ? Math.max(0, Math.min(8, Math.round(-Math.log10(pipSize))))
+        : 4;
 
       el("livePrice").textContent = quote.toFixed(precision);
       el("priceTime").textContent = "Last tick: " +
@@ -354,8 +368,16 @@ footer{border-top:1px solid var(--line);padding:20px 5%;color:var(--muted);font-
     const market = state.markets.find(m => m.underlying_symbol === symbol);
     if (!market) return;
 
-    state.selected = symbol;
+    if (state.tickSubscription && state.ws && state.ws.readyState === WebSocket.OPEN) {
+      try {
+        send({ forget: state.tickSubscription, req_id: ++state.requestId });
+      } catch (error) {
+        showError(error.message);
+      }
+    }
     state.tickSubscription = null;
+    state.tickSubscriptionSymbol = null;
+    state.selected = symbol;
     el("selectedMarketMetric").textContent = symbol;
     el("selectedMarketName").textContent = market.underlying_symbol_name || symbol;
     el("detailName").textContent = market.underlying_symbol_name || symbol;
