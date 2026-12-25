@@ -153,6 +153,56 @@ export default async function handler(req, res) {
       return sendJson(res, 200, { success: true, data: accountsData.data ?? [] });
     }
 
+
+    if (req.method === "POST" && action === "otp") {
+      const origin = req.headers.origin;
+      const requestOrigin = `https://${req.headers.host}`;
+      if (origin && new URL(origin).origin !== new URL(requestOrigin).origin) {
+        return sendJson(res, 403, { error: "Invalid request origin." });
+      }
+      const saved = readCookie(req, COOKIE_NAME);
+      if (!saved) return sendJson(res, 401, { error: "Please connect your Deriv account first." });
+      const session = decrypt(saved);
+      if (!session.accessToken || !session.expiresAt || session.expiresAt <= Date.now()) {
+        return sendJson(res, 401, { error: "Your Deriv session has expired. Please reconnect." }, {
+          "Set-Cookie": `${COOKIE_BASE}; Max-Age=0`
+        });
+      }
+      const body = await readBody(req);
+      const accountId = String(body.account_id || "").trim();
+      if (!/^DOT[A-Z0-9]+$/.test(accountId)) {
+        return sendJson(res, 400, { error: "Choose a valid demo Options account." });
+      }
+      const accountResponse = await fetch("https://api.derivws.com/trading/v1/options/accounts", {
+        headers: { "Authorization": `Bearer ${session.accessToken}`, "Accept": "application/json" },
+        signal: AbortSignal.timeout(10000)
+      });
+      const accountPayload = await accountResponse.json();
+      if (!accountResponse.ok) return sendJson(res, 502, { error: "Could not verify the selected Deriv account." });
+      const rawAccounts = accountPayload.data;
+      const accounts = Array.isArray(rawAccounts) ? rawAccounts :
+        (rawAccounts && Array.isArray(rawAccounts.accounts) ? rawAccounts.accounts :
+        (rawAccounts && typeof rawAccounts === "object" ? [rawAccounts] : []));
+      const selected = accounts.find(item => item && item.account_id === accountId);
+      if (!selected || String(selected.account_type || "").toLowerCase() !== "demo") {
+        return sendJson(res, 403, { error: "For safety, balance connection is currently limited to a verified demo account." });
+      }
+      const otpResponse = await fetch(
+        `https://api.derivws.com/trading/v1/options/accounts/${encodeURIComponent(accountId)}/otp`,
+        {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${session.accessToken}`, "Accept": "application/json" },
+          signal: AbortSignal.timeout(10000)
+        }
+      );
+      const otpPayload = await otpResponse.json();
+      const wsUrl = otpPayload && otpPayload.data && otpPayload.data.url;
+      if (!otpResponse.ok || typeof wsUrl !== "string" || !wsUrl.startsWith("wss://api.derivws.com/")) {
+        return sendJson(res, 502, { error: "Deriv could not create a secure demo connection. Please try again." });
+      }
+      return sendJson(res, 200, { success: true, url: wsUrl });
+    }
+
     if (req.method === "POST") {
       const origin = req.headers.origin;
       const requestOrigin = `https://${req.headers.host}`;
