@@ -697,8 +697,21 @@ footer{margin-left:0}
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.error) {
           if (message.req_id === state.quoteRequestId) {
+            clearTimeout(state.quoteTimer);
+            state.quoteRequestId = null;
             el("quoteError").textContent = message.error.message || "Quote request failed.";
             el("quoteDetails").textContent = "Deriv did not return a quote.";
+            return;
+          }
+          if (message.req_id === state.buyRequestId) {
+            state.buyRequestId = null;
+            state.tradeInFlight = false;
+            el("tradeStatus").textContent = "Deriv rejected the demo purchase: " + (message.error.message || "Unknown error.");
+            updateTicketReady();
+            return;
+          }
+          if (message.req_id === state.contractRequestId) {
+            el("tradeStatus").textContent = "Contract status stream error: " + (message.error.message || "Reconnect to check the open contract.");
             return;
           }
           el("balanceStatus").textContent = message.error.message || "Balance request failed.";
@@ -860,9 +873,11 @@ footer{margin-left:0}
       setTimeout(() => {
         if (state.buyRequestId === requestId) {
           state.buyRequestId = null;
-          state.tradeInFlight = false;
-          el("tradeStatus").textContent = "No purchase confirmation received. Check Deriv's open positions and statement before trying again.";
-          updateTicketReady();
+          // A timeout is ambiguous: the broker may have accepted the order.
+          // Keep the execution lock until the user verifies the account.
+          state.tradeInFlight = true;
+          el("tradeStatus").textContent = "Purchase status is unknown. Do NOT retry yet. Check Deriv's open positions and statement first.";
+          el("buyDemoBtn").disabled = true;
         }
       }, 12000);
     } catch (error) {
