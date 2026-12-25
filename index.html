@@ -276,6 +276,7 @@ footer{margin-left:0}
     tickSubscription: null,
     tickSubscriptionSymbol: null,
     accountWs: null,
+    accountConnections: new Map(),
     balanceSubscription: null,
     quoteRequestId: null,
     quoteTimer: null,
@@ -664,6 +665,8 @@ footer{margin-left:0}
     clearTimeout(state.accountReconnectTimer);
     state.accountReconnectTimer = null;
     state.accountReconnectAttempts = 0;
+    const oldConnections = [...state.accountConnections.values()];
+    state.accountConnections.clear();
     const old = state.accountWs;
     state.accountWs = null;
     state.connectedAccountId = null;
@@ -673,9 +676,8 @@ footer{margin-left:0}
     state.quoteContext = null;
     el("buyDemoBtn").disabled = true;
     clearTimeout(state.quoteTimer);
-    if (old) {
-      try { old.close(1000, "Account selection changed"); } catch {}
-    }
+    oldConnections.forEach(socket => { try { socket.close(1000, "Account connections reset"); } catch {} });
+    if (old && !oldConnections.includes(old)) { try { old.close(1000, "Account connections reset"); } catch {} }
     el("accountBalance").textContent = "—";
     el("balanceStatus").textContent = message;
     el("quotePrice").textContent = "—";
@@ -690,8 +692,16 @@ footer{margin-left:0}
       el("accountStatus").textContent = "Account switching is locked while a demo contract is pending.";
       return;
     }
-    disconnectDemoBalance("Account changed. Reconnect the selected account.");
+    const accountId = el("accountSelect").value;
+    state.accountWs = state.accountConnections.get(accountId) || null;
+    state.connectedAccountId = state.accountWs && state.accountWs.readyState === WebSocket.OPEN ? accountId : null;
     showSelectedAccount();
+    if (state.accountWs && state.accountWs.readyState === WebSocket.OPEN) {
+      el("balanceStatus").textContent = "Selected account is connected and streaming.";
+    } else {
+      el("balanceStatus").textContent = "This account is not connected yet. Connect it once to start its persistent stream.";
+    }
+    updateTicketReady();
   }
 
   function showSelectedAccount() {
@@ -722,9 +732,15 @@ footer{margin-left:0}
     button.disabled = true;
     button.textContent = "Connecting...";
     el("balanceStatus").textContent = "Requesting secure " + selectedType + " account connection...";
-    if (state.accountWs) {
-      try { state.accountWs.close(); } catch {}
-      state.accountWs = null;
+    const existing = state.accountConnections.get(accountId);
+    if (existing && existing.readyState === WebSocket.OPEN) {
+      state.accountWs = existing;
+      state.connectedAccountId = accountId;
+      button.disabled = false;
+      button.textContent = "Connected";
+      el("balanceStatus").textContent = selectedType.toUpperCase() + " account already connected.";
+      updateTicketReady();
+      return;
     }
     try {
       const response = await fetch("/api/auth?action=otp", {
@@ -738,9 +754,11 @@ footer{margin-left:0}
       if (connectionAttempt !== state.accountConnectionAttempt || accountId !== el("accountSelect").value) return;
       if (!response.ok || !result.success || !result.url) throw new Error(result.error || "Could not connect account balance.");
       const ws = new WebSocket(result.url);
-      state.accountWs = ws;
+      state.accountConnections.set(accountId, ws);
+      if (el("accountSelect").value === accountId) state.accountWs = ws;
       ws.onopen = () => {
-        if (state.accountWs !== ws) return;
+        if (state.accountConnections.get(accountId) !== ws) return;
+        if (el("accountSelect").value === accountId) state.accountWs = ws;
         clearTimeout(state.accountReconnectTimer);
         state.accountReconnectTimer = null;
         state.accountReconnectAttempts = 0;
@@ -752,7 +770,7 @@ footer{margin-left:0}
         updateTicketReady();
       };
       ws.onmessage = event => {
-        if (state.accountWs !== ws) return;
+        if (state.accountConnections.get(accountId) !== ws) return;
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.error) {
@@ -778,7 +796,7 @@ footer{margin-left:0}
           el("balanceStatus").textContent = message.error.message || "Balance request failed.";
           return;
         }
-        if (message.msg_type === "portfolio" && message.req_id === state.portfolioRequestId) {
+        if (selectedType === "demo" && message.msg_type === "portfolio" && message.req_id === state.portfolioRequestId) {
           const contracts = message.portfolio && Array.isArray(message.portfolio.contracts)
             ? message.portfolio.contracts : [];
           const portfolioIds = contracts.map(item => Number(item.contract_id))
@@ -809,7 +827,7 @@ footer{margin-left:0}
           updateTicketReady();
           return;
         }
-        if (message.msg_type === "buy" && message.req_id === state.buyRequestId) {
+        if (selectedType === "demo" && message.msg_type === "buy" && message.req_id === state.buyRequestId) {
           state.buyRequestId = null;
           const contractId = Number(message.buy && message.buy.contract_id);
           if (!Number.isSafeInteger(contractId) || contractId <= 0) {
@@ -829,7 +847,7 @@ footer{margin-left:0}
           }));
           return;
         }
-        if (message.msg_type === "proposal_open_contract" && message.proposal_open_contract) {
+        if (selectedType === "demo" && message.msg_type === "proposal_open_contract" && message.proposal_open_contract) {
           const contract = message.proposal_open_contract;
           const contractId = Number(contract.contract_id);
           if (!state.openContractIds.has(contractId)) return;
@@ -838,7 +856,7 @@ footer{margin-left:0}
           const resultText = selectedType.toUpperCase() + " contract #" + contract.contract_id + " · " + status +
             (Number.isFinite(profit) ? " · P/L " + profit.toFixed(2) + " " + (contract.currency || "USD") : "");
           el("tradeStatus").textContent = resultText;
-          if (contract.is_sold || status === "won" || status === "lost" || status === "sold") {
+          if (contract.is_sold || contract.is_expired || status === "won" || status === "lost" || status === "sold" || status === "expired") {
             state.openContractIds.delete(contractId);
             state.activeContractId = state.openContractIds.size ? [...state.openContractIds][0] : null;
             state.tradeInFlight = state.openContractIds.size > 0;
@@ -849,7 +867,7 @@ footer{margin-left:0}
           }
           return;
         }
-        if (message.msg_type === "proposal" && message.proposal && message.req_id === state.quoteRequestId) {
+        if (selectedType === "demo" && message.msg_type === "proposal" && message.proposal && message.req_id === state.quoteRequestId) {
           clearTimeout(state.quoteTimer);
           const p = message.proposal;
           const currency = p.currency || "USD";
@@ -885,7 +903,7 @@ footer{margin-left:0}
         if (message.msg_type === "balance" && message.balance) {
           const amount = Number(message.balance.balance);
           const currency = message.balance.currency || "USD";
-          if (Number.isFinite(amount)) {
+          if (Number.isFinite(amount) && el("accountSelect").value === accountId) {
             el("accountBalance").textContent = new Intl.NumberFormat(undefined, {style:"currency",currency}).format(amount);
             el("balanceStatus").textContent = selectedType.toUpperCase() + " balance · " + (message.balance.loginid || accountId);
           }
@@ -893,21 +911,21 @@ footer{margin-left:0}
         }
       };
       ws.onerror = () => {
-        if (state.accountWs === ws) el("balanceStatus").textContent = "Demo balance connection error. Attempting to reconnect...";
+        if (state.accountConnections.get(accountId) === ws && el("accountSelect").value === accountId) el("balanceStatus").textContent = selectedType.toUpperCase() + " balance connection error. Attempting to reconnect...";
       };
       ws.onclose = () => {
-        if (state.accountWs !== ws) return;
-        state.accountWs = null;
+        if (state.accountConnections.get(accountId) !== ws) return;
+        state.accountConnections.delete(accountId);
+        if (state.accountWs === ws) state.accountWs = null;
         el("balanceStatus").textContent = "Demo connection closed. Checking whether it can be restored...";
         updateTicketReady();
-        const sameAccount = state.connectedAccountId === accountId && el("accountSelect").value === accountId;
+        const sameAccount = state.accountSelect?.value === accountId || state.accountConnections.has(accountId);
         if (sameAccount && state.accountReconnectAttempts < 5) {
           state.accountReconnectAttempts += 1;
           const retryNumber = state.accountReconnectAttempts;
           el("balanceStatus").textContent = "Demo connection lost. Reconnecting (" + retryNumber + "/5)...";
           state.accountReconnectTimer = setTimeout(() => {
-            if (state.connectedAccountId === accountId && el("accountSelect").value === accountId &&
-                (!state.accountWs || state.accountWs.readyState === WebSocket.CLOSED)) {
+            if (el("accountSelect").value === accountId || !state.accountConnections.has(accountId)) {
               connectDemoBalance();
             }
           }, 2500);
