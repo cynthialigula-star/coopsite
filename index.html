@@ -292,6 +292,11 @@ footer{margin-left:0}
     buyRequestId: null,
     contractRequestId: null,
     portfolioRequestId: null,
+    dailyLossLimit: 2,
+    consecutiveLossLimit: 3,
+    riskStats: null,
+    contractOwners: new Map(),
+    settledContractIds: new Set(),
     accountConnectionAttempt: 0,
     accountAttempts: new Map(),
     accountReconnectTimers: new Map(),
@@ -311,6 +316,71 @@ footer{margin-left:0}
 
   function showError(message) {
     el("marketError").textContent = message || "";
+  }
+
+  function tradingDayKey() {
+    const now = new Date();
+    return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") +
+      "-" + String(now.getDate()).padStart(2, "0");
+  }
+
+  function loadRiskStats(accountId) {
+    const key = "coopsite-risk-" + String(accountId || "demo");
+    const day = tradingDayKey();
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || "null");
+      state.riskStats = saved && saved.day === day
+        ? { day, dailyProfit: Number(saved.dailyProfit) || 0, consecutiveLosses: Number(saved.consecutiveLosses) || 0, locked: Boolean(saved.locked) }
+        : { day, dailyProfit: 0, consecutiveLosses: 0, locked: false };
+      if (state.riskStats.dailyProfit <= -state.dailyLossLimit ||
+          state.riskStats.consecutiveLosses >= state.consecutiveLossLimit) state.riskStats.locked = true;
+      localStorage.setItem(key, JSON.stringify(state.riskStats));
+    } catch {
+      state.riskStats = { day, dailyProfit: 0, consecutiveLosses: 0, locked: true };
+    }
+    return state.riskStats;
+  }
+
+  function saveRiskStats(accountId) {
+    if (!state.riskStats) return;
+    try {
+      localStorage.setItem("coopsite-risk-" + String(accountId || "demo"), JSON.stringify(state.riskStats));
+    } catch {
+      state.riskStats.locked = true;
+    }
+  }
+
+  function riskBlockReason(accountId) {
+    const stats = state.riskStats || loadRiskStats(accountId);
+    if (stats.day !== tradingDayKey()) loadRiskStats(accountId);
+    if (state.riskStats.locked || state.riskStats.dailyProfit <= -state.dailyLossLimit) {
+      state.riskStats.locked = true;
+      saveRiskStats(accountId);
+      return "Daily loss limit reached ($" + state.dailyLossLimit.toFixed(2) + "). Trading is locked until the next day.";
+    }
+    if (state.riskStats.consecutiveLosses >= state.consecutiveLossLimit) {
+      state.riskStats.locked = true;
+      saveRiskStats(accountId);
+      return "3 consecutive losses reached. Trading is locked until the next day.";
+    }
+    return "";
+  }
+
+  function recordSettledTrade(contract, accountId) {
+    const id = Number(contract.contract_id);
+    if (!Number.isSafeInteger(id) || state.settledContractIds.has(id) || !state.contractOwners.has(id)) return;
+    state.settledContractIds.add(id);
+    const profit = Number(contract.profit);
+    if (!Number.isFinite(profit)) return;
+    const stats = state.riskStats || loadRiskStats(accountId);
+    stats.dailyProfit = Math.round((stats.dailyProfit + profit) * 100) / 100;
+    if (profit < 0) stats.consecutiveLosses += 1;
+    else if (profit > 0) stats.consecutiveLosses = 0;
+    if (stats.dailyProfit <= -state.dailyLossLimit || stats.consecutiveLosses >= state.consecutiveLossLimit) {
+      stats.locked = true;
+    }
+    saveRiskStats(accountId);
+    state.contractOwners.delete(id);
   }
 
   function send(payload) {
@@ -1022,7 +1092,7 @@ footer{margin-left:0}
   function updateTicketReady() {
     const accountType = (el("accountSelect").selectedOptions[0]?.textContent || "").toLowerCase().split(" · ")[0];
     const accountReady = Boolean(state.accountWs && state.accountWs.readyState === WebSocket.OPEN &&
-      accountType === "demo" && state.demoPortfolioReady && state.selected && !state.tradeInFlight && !state.activeContractId);
+      accountType === "demo" && state.demoPortfolioReady && state.selected && !state.tradeInFlight && !state.activeContractId && !riskBlockReason(el("accountSelect").value));
     const durationChecked = Array.isArray(state.durationRules);
     const riseReady = accountReady && durationChecked;
     const fallReady = accountReady && durationChecked;
@@ -1048,7 +1118,7 @@ footer{margin-left:0}
       el("quoteDetails").textContent = "Select and connect a DEMO account to trade.";
     } else if (!state.demoPortfolioReady) {
       el("quoteDetails").textContent = "Checking existing open contracts before enabling new demo trades...";
-    } else if (state.tradeInFlight || state.activeContractId) {
+    } else if (riskBlockReason(el("accountSelect").value)) {\n      el("quoteDetails").textContent = riskBlockReason(el("accountSelect").value);\n    } else if (state.tradeInFlight || state.activeContractId) {
       el("quoteDetails").textContent = "A demo contract is still open. New purchases unlock after Deriv confirms settlement.";
     } else if (!state.selected) {
       el("quoteDetails").textContent = "Choose a Synthetic Index market.";
@@ -1075,7 +1145,7 @@ footer{margin-left:0}
     const proposal = state.quoteProposal;
     const context = state.quoteContext;
     const stake = Number(el("ticketStake").value);
-    if (accountType !== "demo" || !ws || ws.readyState !== WebSocket.OPEN ||
+    const riskReason = riskBlockReason(el("accountSelect").value);\n    if (riskReason) {\n      el("tradeStatus").textContent = riskReason;\n      updateTicketReady();\n      return;\n    }\n    if (accountType !== "demo" || !ws || ws.readyState !== WebSocket.OPEN ||
         !proposal || !context || context.accountId !== el("accountSelect").value ||
         context.market !== state.selected || context.stake !== stake ||
         context.duration !== Number(el("ticketDuration").value) ||
