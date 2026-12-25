@@ -811,6 +811,13 @@ footer{margin-left:0}
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.error) {
+          if (selectedType === "demo" && message.req_id === state.portfolioRequestId) {
+            state.demoPortfolioReady = false;
+            el("tradeStatus").textContent = "Could not verify existing open positions. Demo purchases remain locked. Tap Reload accounts to retry.";
+            el("quoteDetails").textContent = "Open-position recovery failed. No new demo purchase is allowed until the account check succeeds.";
+            updateTicketReady();
+            return;
+          }
           if (message.req_id === state.quoteRequestId) {
             clearTimeout(state.quoteTimer);
             state.quoteRequestId = null;
@@ -1018,6 +1025,8 @@ footer{margin-left:0}
       el("quoteDetails").textContent = "Demo account connection is offline. CoopSite will try to reconnect.";
     } else if (accountType !== "demo") {
       el("quoteDetails").textContent = "Select and connect a DEMO account to trade.";
+    } else if (!state.demoPortfolioReady) {
+      el("quoteDetails").textContent = "Checking existing open contracts before enabling new demo trades...";
     } else if (state.tradeInFlight || state.activeContractId) {
       el("quoteDetails").textContent = "A demo contract is still open. New purchases unlock after Deriv confirms settlement.";
     } else if (!state.selected) {
