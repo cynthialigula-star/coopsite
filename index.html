@@ -280,6 +280,7 @@ footer{margin-left:0}
       </div>
       <div class="metric" id="paperMonitorStatus" style="font-size:18px;margin-top:14px">Monitor stopped</div>
       <div class="small" id="paperMonitorDetail">No orders will be placed. Select a market and allow candle history to load.</div>
+      <div class="small" id="paperOutcomeSummary" style="margin-top:10px">Next 1-minute candle results: 0 wins · 0 losses · 0 flat · 0 pending</div>
       <div class="small" style="margin-top:10px">Live tick bias: <strong id="paperLiveBias">Collecting live ticks</strong></div>
       <div class="small" style="margin-top:6px">1-minute confirmation: <strong id="paperCandleCheck">Waiting for candle history</strong></div>
       <div class="tick-log" id="paperSignalLog" aria-live="polite"><div class="small">Paper signals will appear here.</div></div>
@@ -363,6 +364,8 @@ footer{margin-left:0}
     paperMonitorActive: false,
     lastPaperSignalKey: null,
     paperSignalCount: 0,
+    paperPendingOutcomes: [],
+    paperOutcomeStats: { wins: 0, losses: 0, flat: 0 },
     accountConnectionAttempt: 0,
     accountAttempts: new Map(),
     accountReconnectTimers: new Map(),
@@ -1140,6 +1143,25 @@ footer{margin-left:0}
     let tr=0; for(let i=candles.length-14;i<candles.length;i++){const c=candles[i],p=candles[i-1];tr+=Math.max(c.high-c.low,Math.abs(c.high-p.close),Math.abs(c.low-p.close));}
     const atr=tr/14, last=candles[candles.length-1], prior=candles[candles.length-2];
     const lookback=candles.slice(-21,-1), resistance=Math.max(...lookback.map(c=>c.high)), support=Math.min(...lookback.map(c=>c.low));
+    // Resolve paper signals using the first completed 1-minute candle after the signal candle.
+    state.paperPendingOutcomes = state.paperPendingOutcomes.filter(p => {
+      if (p.symbol !== state.selected) return true;
+      const outcomeCandle = candles.find(c => c.epoch > p.entryEpoch);
+      if (!outcomeCandle) return true;
+      const won = p.direction === "RISE" ? outcomeCandle.close > p.entryPrice : outcomeCandle.close < p.entryPrice;
+      const flat = outcomeCandle.close === p.entryPrice;
+      const result = flat ? "FLAT" : won ? "WON" : "LOST";
+      state.paperOutcomeStats[flat ? "flat" : won ? "wins" : "losses"] += 1;
+      if (p.element) {
+        const resultLabel = document.createElement("strong");
+        resultLabel.textContent = " · " + result + " (next 1m close)";
+        resultLabel.className = flat ? "" : won ? "scanner-up" : "scanner-down";
+        p.element.appendChild(resultLabel);
+      }
+      return false;
+    });
+    const outcomeStats = state.paperOutcomeStats;
+    el("paperOutcomeSummary").textContent = "Next 1-minute candle results: " + outcomeStats.wins + " wins · " + outcomeStats.losses + " losses · " + outcomeStats.flat + " flat · " + state.paperPendingOutcomes.length + " pending";
     const emaBullAligned=ema20>ema50, emaBearAligned=ema20<ema50;
     const emaBullSlope=ema20>ema20ThreeBack && ema50>ema50ThreeBack;
     const emaBearSlope=ema20<ema20ThreeBack && ema50<ema50ThreeBack;
@@ -1186,6 +1208,8 @@ footer{margin-left:0}
         signal.textContent = "PAPER " + setup;
         entry.append(label, signal);
         el("paperSignalLog").prepend(entry);
+        state.paperPendingOutcomes.push({ symbol: state.selected, direction: setup, entryEpoch: last.epoch, entryPrice: last.close, element: entry });
+        if (state.paperPendingOutcomes.length > 100) state.paperPendingOutcomes.shift();
         while (el("paperSignalLog").children.length > 30) el("paperSignalLog").lastElementChild.remove();
         el("paperMonitorStatus").textContent = "Monitoring · " + state.paperSignalCount + " signal(s)";
         el("paperMonitorDetail").textContent = "Latest completed-candle setup: " + setup + " on " + state.selected + ". No trade was placed.";
