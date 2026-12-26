@@ -430,9 +430,9 @@ footer{margin-left:0}
   function recordSettledTrade(contract, accountId) {
     const id = Number(contract.contract_id);
     if (!Number.isSafeInteger(id) || state.settledContractIds.has(id) || !state.contractOwners.has(id)) return;
-    state.settledContractIds.add(id);
     const profit = Number(contract.profit);
     if (!Number.isFinite(profit)) return;
+    state.settledContractIds.add(id);
     const stats = state.riskStats || loadRiskStats(accountId);
     stats.dailyProfit = Math.round((stats.dailyProfit + profit) * 100) / 100;
     if (profit < 0) stats.consecutiveLosses += 1;
@@ -736,15 +736,8 @@ footer{margin-left:0}
       state.demoPortfolioReady && state.selected && !state.tradeInFlight && !state.activeContractId);
     el("quoteRiseBtn").disabled = !(accountReady && riseAvailable);
     el("quoteFallBtn").disabled = !(accountReady && fallAvailable);
-    if (checked && !riseAvailable && !fallAvailable) {
-      el("quoteDetails").textContent = "Deriv lists no Rise or Fall contract for " +
-        el("ticketDuration").value + " minute(s) on this market. Choose another duration or Synthetic Index.";
-    } else if (checked && !riseAvailable) {
-      el("quoteDetails").textContent = "Rise is unavailable for this duration on this market. Fall may be available.";
-    } else if (checked && !fallAvailable) {
-      el("quoteDetails").textContent = "Fall is unavailable for this duration on this market. Rise may be available.";
-    } else if (checked) {
-      el("quoteDetails").textContent = "Selected duration is listed for Rise and Fall. Deriv will confirm each quote.";
+    if (checked) {
+      el("quoteDetails").textContent = "Ticks are set in the ticket. Deriv will validate the selected tick duration for each quote.";
     }
   }
 
