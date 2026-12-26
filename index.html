@@ -357,8 +357,15 @@ footer{margin-left:0}
         <div class="builder-fields">
           <div class="builder-field"><label class="small" for="builderName">STRATEGY NAME</label><input id="builderName" maxlength="48" value="Cooper Over 2"></div>
           <div class="builder-field"><label class="small" for="builderMarkets">MARKETS (SELECT ONE OR MORE)</label><select id="builderMarkets" multiple size="6" aria-describedby="builderMarketHelp"></select><div class="small" id="builderMarketHelp">Connect to Deriv to load available Synthetic Indices. Select several with your device's multi-select controls.</div></div>
-          <div class="builder-field"><label class="small" for="builderDirection">CONTRACT TYPE</label><input id="builderDirection" value="Over 2" readonly><div class="small">Digit Over contract · barrier 2</div></div>
-          <div class="builder-field"><label class="small" for="builderDuration">DIGIT CHECK WINDOW</label><select id="builderDuration"><option value="1">Live last 3 ticks</option></select></div>
+          <div class="builder-field"><label class="small" for="builderContractType">CONTRACT TYPE</label><select id="builderContractType">
+            <option value="DIGITOVER">Over 2</option><option value="CALL">Rise</option><option value="PUT">Fall</option>
+            <option value="DIGITEVEN">Even</option><option value="DIGITODD">Odd</option>
+            <option value="DIGITMATCH">Matches</option><option value="DIGITDIFF">Differs</option>
+            <option value="DIGITUNDER">Under</option>
+          </select><div class="small" id="builderContractHelp">Over 2 · buy only after the last 3 digits are each 0, 1 or 2.</div></div>
+          <div class="builder-field"><label class="small" for="builderDuration">CONTRACT DURATION</label><input id="builderDuration" value="1 tick" readonly><div class="small">Fixed at 1 tick for every contract type.</div></div>
+          <div class="builder-field" id="builderBarrierField"><label class="small" for="builderBarrier">DIGIT BARRIER / PREDICTION</label><input id="builderBarrier" type="number" min="0" max="9" step="1" value="2"><div class="small">Used by Over, Under, Matches and Differs.</div></div>
+          <div class="builder-field"><label class="small" for="builderLookback">ENTRY CHECK LOOKBACK</label><input id="builderLookback" type="number" min="1" max="10" step="1" value="3"><div class="small">Number of recent digits checked by this strategy, not contract duration.</div></div>
           <div class="builder-field"><label class="small" for="builderStake">STAKE PER TRADE (USD)</label><input id="builderStake" type="number" min="0.01" step="any" value="0.50"></div>
           <div class="builder-field"><label class="small" for="builderTakeProfit">DAILY TAKE PROFIT (USD)</label><input id="builderTakeProfit" type="number" min="0.01" step="any" value="5.00"></div>
           <div class="builder-field"><label class="small" for="builderStopLoss">DAILY STOP LOSS (USD)</label><input id="builderStopLoss" type="number" min="0.01" step="any" value="5.00"></div>
@@ -366,11 +373,11 @@ footer{margin-left:0}
           <div class="builder-field"><label class="small" for="builderPreset">STRATEGY</label><input id="builderPreset" value="Three digits ≤ 2 → Over 2" readonly></div>
         </div>
         <div class="small" style="margin-top:10px">Daily TP/SL and the loss count are warning thresholds, not automatic locks. One open contract at a time remains enabled as a duplicate-order safety check.</div>
-        <div class="small" style="margin-top:17px">ENTRY CONDITION · FIXED RULE</div>
+        <div class="small" style="margin-top:17px">CONTRACT-SPECIFIC ENTRY CONDITION</div>
         <div class="builder-rules" id="builderRules">
-          <label class="builder-rule"><input type="checkbox" value="last3_each_lte_2" checked disabled> All last 3 consecutive digits must each be 0, 1 or 2</label>
-          <label class="builder-rule"><input type="checkbox" value="no_duplicate" checked> Do not repeat an entry using the same three ticks</label>
+          <label class="builder-rule"><input type="checkbox" value="no_duplicate" checked> Do not repeat an entry using the same tick window</label>
         </div>
+        <div class="small" id="builderEntrySummary" aria-live="polite" style="margin-top:9px">Over 2: all last 3 digits must each be 0, 1 or 2.</div>
         <div class="builder-actions">
           <button class="btn primary" id="saveBuilderStrategy" type="button">Save strategy</button>
           <button class="btn" id="resetBuilderStrategy" type="button">Reset form</button>
@@ -2191,7 +2198,8 @@ footer{margin-left:0}
       title.textContent = item.name;
       const meta = document.createElement("small");
       const markets = Array.isArray(item.markets) && item.markets.length ? item.markets : [item.market || "R_100"];
-      meta.textContent = markets.join(", ") + " · Over " + (item.barrier ?? 2) + " · $" + Number(item.stake || 0).toFixed(2);
+      const contractNames = {CALL:"Rise",PUT:"Fall",DIGITEVEN:"Even",DIGITODD:"Odd",DIGITMATCH:"Matches",DIGITDIFF:"Differs",DIGITOVER:"Over",DIGITUNDER:"Under"};
+      meta.textContent = markets.join(", ") + " · " + (item.contractLabel || contractNames[item.contractType] || "Over 2") + (["DIGITOVER","DIGITUNDER","DIGITMATCH","DIGITDIFF"].includes(item.contractType) ? " · digit " + (item.barrier ?? 2) : "") + " · 1 tick · $" + Number(item.stake || 0).toFixed(2);
       details.append(title, meta);
       const actions = document.createElement("div");
       actions.style.cssText = "display:flex;gap:6px;flex-shrink:0";
@@ -2215,71 +2223,122 @@ footer{margin-left:0}
       list.appendChild(row);
     });
   }
+  const BUILDER_CONTRACTS = {
+    DIGITOVER: {label:"Over 2", rule:"All last {n} consecutive digits must each be 0, 1 or 2.", defaultBarrier:2, barrier:true},
+    CALL: {label:"Rise", rule:"EMA 20 must be above and rising with EMA 50, price must pull back to EMA 20, close bullish above EMA 20, and RSI must be above 50.", barrier:false},
+    PUT: {label:"Fall", rule:"EMA 20 must be below and falling with EMA 50, price must pull back to EMA 20, close bearish below EMA 20, and RSI must be below 50.", barrier:false},
+    DIGITEVEN: {label:"Even", rule:"The last {n} digits must all be odd before buying Even.", barrier:false},
+    DIGITODD: {label:"Odd", rule:"The last {n} digits must all be even before buying Odd.", barrier:false},
+    DIGITMATCH: {label:"Matches", rule:"The last {n} digits must all equal the selected prediction digit.", defaultBarrier:2, barrier:true},
+    DIGITDIFF: {label:"Differs", rule:"The last {n} digits must all differ from the selected prediction digit.", defaultBarrier:2, barrier:true},
+    DIGITUNDER: {label:"Under", rule:"The last {n} digits must all be below the selected barrier.", defaultBarrier:2, barrier:true}
+  };
+  function builderEntryText(type, lookback, barrier) {
+    const config = BUILDER_CONTRACTS[type] || BUILDER_CONTRACTS.DIGITOVER;
+    return config.rule.replaceAll("{n}", String(lookback)).replaceAll("{b}", String(barrier));
+  }
+  function updateBuilderContractFields() {
+    const type = el("builderContractType").value;
+    const config = BUILDER_CONTRACTS[type] || BUILDER_CONTRACTS.DIGITOVER;
+    const barrierField = el("builderBarrierField");
+    barrierField.style.display = config.barrier ? "" : "none";
+    if (config.defaultBarrier != null && !el("builderBarrier").dataset.userEdited) el("builderBarrier").value = String(config.defaultBarrier);
+    el("builderContractHelp").textContent = config.label + " · contract duration is fixed at 1 tick.";
+    const lookback = Math.max(1, Math.min(10, Number(el("builderLookback").value) || 3));
+    const barrier = Number(el("builderBarrier").value);
+    el("builderEntrySummary").textContent = builderEntryText(type, lookback, Number.isInteger(barrier) ? barrier : 2);
+    el("builderPreset").value = config.label + " · " + el("builderEntrySummary").textContent;
+    el("builderName").value = el("builderName").value || ("Cooper " + config.label);
+  }
   function loadBuilderStrategy(id) {
     const item = readBuilderStrategies().find(entry => entry.id === id);
     if (!item) return;
     el("builderName").value = item.name || "";
     const markets = Array.isArray(item.markets) && item.markets.length ? item.markets : [item.market || "R_100"];
     populateBuilderMarkets(markets);
-    el("builderDirection").value = "Over 2";
-    el("builderDuration").value = "1";
+    const type = BUILDER_CONTRACTS[item.contractType] ? item.contractType : "DIGITOVER";
+    el("builderContractType").value = type;
+    el("builderDuration").value = "1 tick";
+    el("builderBarrier").value = String(item.barrier ?? BUILDER_CONTRACTS[type].defaultBarrier ?? 2);
+    el("builderBarrier").dataset.userEdited = "true";
+    el("builderLookback").value = String(item.lookback || 3);
     el("builderStake").value = String(item.stake || 0.5);
     el("builderTakeProfit").value = String(item.takeProfit || 5);
     el("builderStopLoss").value = String(item.stopLoss || 5);
     el("builderLossWarning").value = String(item.lossWarning || 3);
-    el("builderPreset").value = "Three digits ≤ 2 → Over 2";
-    const selected = new Set(Array.isArray(item.conditions) ? item.conditions : ["last3_each_lte_2"]);
-    el("builderRules").querySelectorAll('input[type="checkbox"]').forEach(box => { box.checked = selected.has(box.value); });
-    el("builderMessage").textContent = "Loaded " + item.name + ". Review settings. Saving does not start trading.";
+    el("builderRules").querySelectorAll('input[type="checkbox"]').forEach(box => { box.checked = box.value === "no_duplicate" ? true : (Array.isArray(item.conditions) && item.conditions.includes(box.value)); });
+    updateBuilderContractFields();
+    el("builderMessage").textContent = "Loaded " + item.name + ". This is a saved setup only; it does not start a bot or place a trade.";
     document.getElementById("bot-builder").scrollIntoView({behavior:"smooth",block:"start"});
   }
   function resetBuilderForm() {
     el("builderName").value = "Cooper Over 2";
     populateBuilderMarkets([state.selected || "R_100"]);
-    el("builderDirection").value = "Over 2";
-    el("builderDuration").value = "1";
+    el("builderContractType").value = "DIGITOVER";
+    el("builderDuration").value = "1 tick";
+    el("builderBarrier").value = "2";
+    delete el("builderBarrier").dataset.userEdited;
+    el("builderLookback").value = "3";
     el("builderStake").value = "0.50";
     el("builderTakeProfit").value = "5.00";
     el("builderStopLoss").value = "5.00";
     el("builderLossWarning").value = "3";
-    el("builderPreset").value = "Three digits ≤ 2 → Over 2";
     el("builderRules").querySelectorAll('input[type="checkbox"]').forEach(box => { box.checked = true; });
+    updateBuilderContractFields();
     el("builderMessage").textContent = "Form reset. No trade was executed.";
   }
   el("saveBuilderStrategy").addEventListener("click", () => {
     const name = el("builderName").value.trim();
     const markets = selectedBuilderMarkets();
+    const contractType = el("builderContractType").value;
+    const config = BUILDER_CONTRACTS[contractType];
     const stake = Number(el("builderStake").value);
     const takeProfit = Number(el("builderTakeProfit").value);
     const stopLoss = Number(el("builderStopLoss").value);
     const lossWarning = Number(el("builderLossWarning").value);
+    const lookback = Number(el("builderLookback").value);
+    const barrier = Number(el("builderBarrier").value);
     if (!name || !markets.length || !markets.every(m => /^[A-Z0-9_]+$/.test(m)) ||
+        !config || !Number.isInteger(lookback) || lookback < 1 || lookback > 10 ||
+        (config.barrier && (!Number.isInteger(barrier) || barrier < 0 || barrier > 9)) ||
         !Number.isFinite(stake) || stake < 0.01 ||
         !Number.isFinite(takeProfit) || takeProfit <= 0 ||
         !Number.isFinite(stopLoss) || stopLoss <= 0 ||
         !Number.isInteger(lossWarning) || lossWarning < 1 || lossWarning > 20) {
-      el("builderMessage").textContent = "Choose at least one market. Enter a positive stake, positive daily profit/loss limits, and a warning level from 1 to 20.";
+      el("builderMessage").textContent = "Check the strategy name, markets, lookback (1–10), digit barrier (0–9 where needed), stake, daily warning limits and loss warning.";
       return;
     }
-    const conditions = ["last3_each_lte_2", "no_duplicate"];
+    const conditions = ["no_duplicate"];
+    if (contractType === "DIGITOVER") conditions.push("last3_each_lte_2");
     const item = {
       id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2),
-      name, markets, market: markets[0], contractType: "DIGITOVER", direction: "OVER",
-      barrier: 2, entryRule: "last_3_consecutive_digits_each_lte_2",
-      duration: 1, stake, takeProfit, stopLoss, lossWarning,
+      name, markets, market: markets[0], contractType, contractLabel: config.label,
+      direction: contractType, barrier: config.barrier ? barrier : null,
+      lookback, entryRule: builderEntryText(contractType, lookback, barrier),
+      duration: 1, durationUnit: "t", stake, takeProfit, stopLoss, lossWarning,
       riskMode: "warning_only", maxOpenContracts: 1,
-      preset: "over2_last3_lte2", conditions, savedAt: Date.now()
+      preset: contractType.toLowerCase() + "_custom_entry", conditions, savedAt: Date.now()
     };
     const items = readBuilderStrategies();
     items.unshift(item);
     try {
       localStorage.setItem(BUILDER_STORAGE_KEY, JSON.stringify(items.slice(0, 30)));
       renderBuilderStrategies();
-      el("builderMessage").textContent = "Strategy saved on this device: Over 2 only after three consecutive digits are each ≤ 2. TP/SL are daily warning thresholds; no bot has started.";
+      el("builderMessage").textContent = "Saved " + config.label + " with its own entry condition and a 1-tick contract. This only saves the setup; it does not execute trades.";
     } catch {
       el("builderMessage").textContent = "Could not save. Check available browser storage and try again.";
     }
   });
+  el("builderContractType").addEventListener("change", () => {
+    delete el("builderBarrier").dataset.userEdited;
+    updateBuilderContractFields();
+  });
+  el("builderBarrier").addEventListener("input", () => { el("builderBarrier").dataset.userEdited = "true"; updateBuilderContractFields(); });
+  el("builderLookback").addEventListener("input", updateBuilderContractFields);
+  updateBuilderContractFields();
+  populateBuilderMarkets([state.selected || "R_100"]);
+  renderBuilderStrategies();
+
   el("resetBuilderStrategy").addEventListener("click", resetBuilderForm);
   populateBuilderMarkets([state.selected || "R_100"]);
   renderBuilderStrategies();
