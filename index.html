@@ -579,9 +579,23 @@ footer{margin-left:0}
         state.quoteProposal = null;
         state.quoteContext = null;
         el("quotePrice").textContent = "—";
-        el("quoteError").textContent = message + " Try the other duration or select another Synthetic Index.";
+        el("quoteError").textContent = message + " Try another supported duration or market.";
         el("quoteDetails").textContent = "No contract was purchased. Deriv rejected this quote.";
         updateTicketReady();
+      } else if (state.tickRequestSymbols.has(data.req_id)) {
+        const failedSymbol = state.tickRequestSymbols.get(data.req_id);
+        state.tickRequestSymbols.delete(data.req_id);
+        if (failedSymbol === state.selected) {
+          el("livePrice").textContent = "No live price";
+          el("priceTime").textContent = "Deriv rejected the live feed for " + failedSymbol + ": " + message;
+          showError("Selected market feed failed (" + failedSymbol + "): " + message);
+        } else {
+          el("scannerStatus").textContent = "Feed unavailable for " + failedSymbol + ": " + message;
+        }
+      } else if (data.req_id === state.contractsForRequestId) {
+        state.durationRules = [];
+        refreshDurationAvailability();
+        el("quoteDetails").textContent = "Deriv could not load contract availability: " + message;
       } else {
         showError(message);
       }
@@ -649,7 +663,9 @@ footer{margin-left:0}
         .map(item => ({
           ...item,
           underlying_symbol: item.underlying_symbol || item.symbol,
-          underlying_symbol_name: item.underlying_symbol_name || item.display_name || item.symbol
+          underlying_symbol_name: item.underlying_symbol_name || item.display_name || item.symbol,
+          exchange_is_open: item.exchange_is_open,
+          is_trading_suspended: item.is_trading_suspended
         }))
         .sort((a, b) => String(a.underlying_symbol_name || a.underlying_symbol)
           .localeCompare(String(b.underlying_symbol_name || b.underlying_symbol)));
@@ -659,7 +675,10 @@ footer{margin-left:0}
       renderMarkets();
 
       if (state.markets.length > 0) {
-        selectMarket(state.markets[0].underlying_symbol);
+        const previousSelection = state.markets.find(m => m.underlying_symbol === state.selected);
+        const firstOpen = state.markets.find(m => m.exchange_is_open !== 0 && m.is_trading_suspended !== 1);
+        const nextMarket = previousSelection || firstOpen || state.markets[0];
+        selectMarket(nextMarket.underlying_symbol);
         startScanner();
       } else {
         showError("Deriv returned no active Synthetic Indices.");
@@ -798,7 +817,10 @@ footer{margin-left:0}
       const name = document.createElement("strong");
       name.textContent = market.underlying_symbol_name || market.underlying_symbol;
       const symbol = document.createElement("small");
-      symbol.textContent = market.underlying_symbol;
+      const availability = market.is_trading_suspended === 1 ? " · Trading suspended" :
+        market.exchange_is_open === 0 ? " · Market closed" :
+        market.exchange_is_open === 1 ? " · Open" : "";
+      symbol.textContent = market.underlying_symbol + availability;
       left.append(name, symbol);
 
       const right = document.createElement("span");
@@ -861,7 +883,11 @@ footer{margin-left:0}
     el("selectedMarketName").textContent = market.underlying_symbol_name || symbol;
     el("detailName").textContent = market.underlying_symbol_name || symbol;
     el("livePrice").textContent = "Waiting for tick...";
-    el("priceTime").textContent = "Subscribing to live prices...";
+    const selectedAvailability = market.is_trading_suspended === 1 ? "Trading suspended by Deriv" :
+      market.exchange_is_open === 0 ? "Deriv reports this market is closed" :
+      market.exchange_is_open === 1 ? "Market reported open by Deriv · subscribing..." :
+      "Market status not supplied · subscribing...";
+    el("priceTime").textContent = selectedAvailability;
     el("tickLog").replaceChildren();
     showError("");
     renderMarkets();
