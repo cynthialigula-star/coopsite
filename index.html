@@ -87,6 +87,23 @@ main{max-width:1500px;padding:27px clamp(18px,3vw,42px) 55px}
 .module{position:relative;overflow:hidden;min-height:145px}
 .module:after{content:"";position:absolute;right:-24px;bottom:-38px;width:100px;height:100px;border:1px solid rgba(217,181,109,.12);border-radius:50%;pointer-events:none}
 footer{margin-left:0}
+.dashboard-launch{margin-top:24px}
+.dashboard-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+.launch-card{display:block;color:var(--text);text-decoration:none;min-height:172px;transition:border-color .15s,transform .15s}
+.launch-card:hover{border-color:#78633d;transform:translateY(-2px)}
+.launch-card h3{margin:12px 0 7px;font-size:14px}
+.launch-card p{margin:0;color:var(--muted);font-size:12px;line-height:1.55}
+.launch-icon{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border-radius:9px;background:#242014;color:var(--gold);font-size:19px}
+.launch-card .tag{display:inline-block;margin-top:13px;color:var(--gold);font-size:10px;letter-spacing:1px}
+.dashboard-lower{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;margin-top:12px}
+.dashboard-welcome h3{font-size:17px;line-height:1.4;margin:10px 0}
+.dashboard-welcome p,.dashboard-safety p{margin:0;line-height:1.6}
+.dashboard-safety .metric{color:var(--green);font-size:21px}
+.text-link{display:inline-block;margin-top:14px;color:var(--gold);font-size:12px;font-weight:bold;text-decoration:none}
+.text-link:hover{text-decoration:underline}
+@media(max-width:900px){.dashboard-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.dashboard-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.launch-card{min-height:180px;padding:12px}.dashboard-lower{grid-template-columns:1fr}.launch-card h3{font-size:13px}}
+
 @media(max-width:900px){
  .app-shell{grid-template-columns:1fr}
  .sidebar{position:sticky;top:68px;z-index:4;height:auto;flex-direction:row;overflow-x:auto;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line);gap:5px}
@@ -120,14 +137,18 @@ footer{margin-left:0}
 <div class="app-shell">
   <aside class="sidebar" aria-label="Main navigation">
     <div class="nav-label">WORKSPACE</div>
-    <a class="nav-link active" href="#overview"><span class="nav-icon">⌂</span>Overview</a>
-    <a class="nav-link" href="#markets"><span class="nav-icon">⌁</span>Live Markets</a>
+    <a class="nav-link active" href="#overview"><span class="nav-icon">⌂</span>Dashboard</a>
+    <a class="nav-link" href="#markets"><span class="nav-icon">⌁</span>Charts &amp; Markets</a>
+    <a class="nav-link" href="#scanner"><span class="nav-icon">⌕</span>Market Scanner</a>
     <a class="nav-link" href="#account"><span class="nav-icon">◉</span>Trading Account</a>
-    <div class="nav-label">TRADING TOOLS</div>
-    <a class="nav-link" href="#demo-ticket"><span class="nav-icon">↗</span>Demo Ticket</a>
-    <a class="nav-link" href="#journal"><span class="nav-icon">▤</span>Trade Journal</a>
-    <a class="nav-link" href="#tools"><span class="nav-icon">▦</span>Trading Workspace</a>
-    <div class="sidebar-note">Connected to Deriv<br><span style="color:var(--gold)">Demo-first workspace</span><br>Demo purchases require confirmation; real trading and bots are still locked.</div>
+    <div class="nav-label">TRADING</div>
+    <a class="nav-link" href="#demo-ticket"><span class="nav-icon">↗</span>Manual Demo Trade</a>
+    <a class="nav-link" href="#automation"><span class="nav-icon">⚙</span>Strategy Monitor</a>
+    <a class="nav-link" href="#journal"><span class="nav-icon">▤</span>Transactions</a>
+    <div class="nav-label">MORE</div>
+    <a class="nav-link" href="#analyzer"><span class="nav-icon">◫</span>Technical Analysis</a>
+    <a class="nav-link" href="#tools"><span class="nav-icon">▦</span>Trading Modules</a>
+    <div class="sidebar-note">COOPSITE WORKSPACE<br><span style="color:var(--gold)">Demo-first mode</span><br>Manual demo purchases require confirmation. Strategy monitor is paper-only. Real-money trading remains disabled.</div>
   </aside>
   <div class="workspace">
 <main>
@@ -156,6 +177,22 @@ footer{margin-left:0}
       <div class="small">SELECTED MARKET</div>
       <div class="metric" id="selectedMarketMetric">—</div>
       <div class="small" id="selectedMarketName">Choose a market below</div>
+    </div>
+  </section>
+
+  <section class="section dashboard-launch" id="dashboard-home">
+    <div class="section-head"><h2>Quick access</h2><span class="small">Your trading workspace</span></div>
+    <div class="grid dashboard-tiles">
+      <a class="card launch-card" href="#markets"><span class="launch-icon">⌁</span><h3>Charts &amp; Live Markets</h3><p>Choose a Synthetic Index and follow its live price and tick history.</p><span class="tag">LIVE MARKET FEED</span></a>
+      <a class="card launch-card" href="#scanner"><span class="launch-icon">⌕</span><h3>Market Scanner</h3><p>Compare available markets using the current indicator scan.</p><span class="tag">ANALYSIS</span></a>
+      <a class="card launch-card" href="#analyzer"><span class="launch-icon">◫</span><h3>Technical Analysis</h3><p>Review EMA, RSI, MACD, Bollinger and completed-candle checks.</p><span class="tag">LIVE ANALYSIS</span></a>
+      <a class="card launch-card" href="#demo-ticket"><span class="launch-icon">↗</span><h3>Manual Demo Trade</h3><p>Request a quote and confirm each trade using virtual demo funds.</p><span class="tag">MANUAL · DEMO ONLY</span></a>
+      <a class="card launch-card" href="#automation"><span class="launch-icon">⚙</span><h3>Strategy Monitor</h3><p>Observe completed 1-minute setups in paper mode without placing orders.</p><span class="tag">PAPER MODE</span></a>
+      <a class="card launch-card" href="#journal"><span class="launch-icon">▤</span><h3>Transactions &amp; Journal</h3><p>Review recorded demo contracts, results and profit or loss.</p><span class="tag">TRADE HISTORY</span></a>
+    </div>
+    <div class="dashboard-lower">
+      <div class="card dashboard-welcome"><div class="eyebrow">COOPSITE OVERVIEW</div><h3>One workspace for market analysis and demo trading.</h3><p class="sub">Start by connecting Deriv, selecting a demo account and choosing a Synthetic Index. Your current market feed and analysis tools remain available while we build out the next workspace modules.</p><a class="text-link" href="#account">Set up trading account →</a></div>
+      <div class="card dashboard-safety"><div class="small">EXECUTION STATUS</div><div class="metric">DEMO ONLY</div><p class="sub">Every manual purchase requires confirmation. The strategy monitor does not send orders. Real-money purchases and unattended automation are disabled.</p></div>
     </div>
   </section>
 
