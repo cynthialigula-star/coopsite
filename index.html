@@ -880,6 +880,10 @@ footer{margin-left:0}
         send({ contracts_for: symbol, req_id: state.contractsForRequestId });
         state.candleRequestId = ++state.requestId;
         send({ ticks_history: symbol, style: "candles", granularity: 60, count: 120, end: "latest", subscribe: 1, req_id: state.candleRequestId });
+        // Rebuild scanner subscriptions after every market switch. This removes
+        // the selected symbol from scanner feeds and adds the previous selection
+        // back as a scanner market, preventing stale/duplicate selected feeds.
+        startScanner();
         el("quoteDetails").textContent = "Checking whether this market supports the selected duration...";
       } catch (error) {
         showError(error.message);
