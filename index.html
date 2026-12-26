@@ -1182,14 +1182,7 @@ footer{margin-left:0}
     } else if (!state.selected) {
       el("quoteDetails").textContent = "Choose a Synthetic Index market.";
     } else if (!durationChecked) {
-      el("quoteDetails").textContent = "Checking this market's available contract durations...";
-    } else if (!riseAvailable && !fallAvailable) {
-      el("quoteDetails").textContent = "Deriv lists no Rise or Fall contract for " +
-        el("ticketDuration").value + " minute(s) on this market. Choose another duration or Synthetic Index.";
-    } else if (!riseAvailable) {
-      el("quoteDetails").textContent = "Rise is unavailable for this duration on this market. Fall may be available.";
-    } else if (!fallAvailable) {
-      el("quoteDetails").textContent = "Fall is unavailable for this duration on this market. Rise may be available.";
+      el("quoteDetails").textContent = "Checking market availability. Deriv will validate the selected tick duration when you request a quote.";
     } else if (state.quoteProposal && state.quoteContext) {
       // Keep the latest quote details visible until it expires or the context changes.
     } else {
