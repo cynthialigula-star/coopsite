@@ -1477,7 +1477,16 @@ footer{margin-left:0}
           return;
         }
         if (message.msg_type === "tick" && message.tick && state.accountTickSymbol &&
-            message.tick.symbol === state.accountTickSymbol && el("accountSelect").value === accountId) {
+            el("accountSelect").value === accountId) {
+          // Deriv may identify the subscribed market in different fields,
+          // and subscription updates may omit the original request id.
+          const accountTickMarket = message.tick.underlying_symbol ||
+            message.tick.symbol ||
+            (message.echo_req && message.echo_req.ticks) ||
+            (message.subscription && message.subscription.id === state.accountTickSubscription
+              ? state.accountTickSymbol : null) ||
+            (message.req_id === state.accountTickRequestId ? state.accountTickSymbol : null);
+          if (accountTickMarket !== state.accountTickSymbol) return;
           const fallbackQuote = Number(message.tick.quote);
           if (Number.isFinite(fallbackQuote)) {
             const selectedMarket = state.markets.find(m => m.underlying_symbol === state.accountTickSymbol);
