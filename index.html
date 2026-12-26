@@ -270,7 +270,7 @@ footer{margin-left:0}
     <div class="notice">Tick indicators and 1-minute completed-candle analysis are separate. A setup requires trend alignment, a pullback to EMA20, a confirming candle close and momentum confirmation. Signals are educational filters, not guarantees of profit.</div>
   </section>
 
-  <section class="section" id="scanner"><div class="section-head"><h2>Synthetic Indices Scanner</h2><span class="small" id="scannerStatus">Waiting for markets</span></div><div class="card"><div class="small" style="margin-bottom:10px">LIVE TICK SCAN · EMA 20 / EMA 50 / RSI 14</div><div style="overflow-x:auto"><table class="scanner-table"><thead><tr><th>Market</th><th>Price</th><th>Trend</th><th>RSI</th><th>Signal</th></tr></thead><tbody id="scannerRows"><tr><td colspan="5" class="small">Connect to Deriv to begin scanning.</td></tr></tbody></table></div><div class="small" style="margin-top:10px">Prioritizes Volatility indices among up to 20 additional Synthetic Indices. Trend context only; no trades are placed because candle-close and pullback confirmation are not yet available.</div></div></section>
+  <section class="section" id="scanner"><div class="section-head"><h2>Synthetic Indices Scanner</h2><span class="small" id="scannerStatus">Waiting for markets</span></div><div class="card"><div class="small" style="margin-bottom:10px">LIVE TICK SCAN · EMA 20 / EMA 50 / RSI 14 / MACD / BOLLINGER</div><div style="overflow-x:auto"><table class="scanner-table"><thead><tr><th>Market</th><th>Price</th><th>Trend</th><th>RSI</th><th>Signal</th></tr></thead><tbody id="scannerRows"><tr><td colspan="5" class="small">Connect to Deriv to begin scanning.</td></tr></tbody></table></div><div class="small" style="margin-top:10px">Prioritizes Volatility indices among up to 20 additional Synthetic Indices. Signals require 55 ticks and indicator alignment; they are analysis alerts, not trade instructions or guarantees.</div></div></section>
   <section class="section" id="tools">
     <div class="section-head"><h2>Trading Workspace</h2><span class="small">Modules in development</span></div>
     <div class="grid">
@@ -727,16 +727,29 @@ footer{margin-left:0}
   }
   function updateScanner(symbol,quote) {
     const prices=state.scannerData.get(symbol); if(!prices)return;
-    prices.push(quote); if(prices.length>100)prices.shift();
+    prices.push(quote); if(prices.length>120)prices.shift();
     const tr=el("scan-"+symbol.replace(/[^a-zA-Z0-9_-]/g,"_")); if(!tr)return;
-    const a=calculateEMA(prices,20),b=calculateEMA(prices,50),r=calculateRSI(prices,14);
     tr.cells[1].textContent=String(quote);
-    if(a===null||b===null||r===null){tr.cells[2].textContent=prices.length+"/50 ticks";return;}
+    const a=calculateEMA(prices,20),b=calculateEMA(prices,50),r=calculateRSI(prices,14);
+    const macd=calculateMACD(prices),bands=calculateBollinger(prices,20);
+    if(a===null||b===null||r===null||!macd||!bands||prices.length<55){
+      tr.cells[2].textContent=prices.length+"/55 ticks";
+      tr.cells[3].textContent=r===null?"—":r.toFixed(1);
+      tr.cells[4].textContent="WAIT";
+      tr.cells[4].className="";
+      return;
+    }
+    const previous=prices.slice(0,-1);
+    const prevA=calculateEMA(previous,20),prevB=calculateEMA(previous,50);
+    const rising=a>prevA&&b>prevB,falling=a<prevA&&b<prevB;
+    const bull=[a>b,rising,r>=52&&r<=68,macd.histogram>0,quote>bands.middle&&quote<bands.upper].filter(Boolean).length;
+    const bear=[a<b,falling,r>=32&&r<=48,macd.histogram<0,quote<bands.middle&&quote>bands.lower].filter(Boolean).length;
     tr.cells[2].textContent=a>b?"Bullish":a<b?"Bearish":"Flat";
     tr.cells[2].className=a>b?"scanner-up":a<b?"scanner-down":"";
     tr.cells[3].textContent=r.toFixed(1);
-    tr.cells[4].textContent=a>b&&r>50?"WATCH RISE":a<b&&r<50?"WATCH FALL":"WAIT";
-    tr.cells[4].className=tr.cells[4].textContent==="WATCH RISE"?"scanner-up":tr.cells[4].textContent==="WATCH FALL"?"scanner-down":"";
+    const signal=bull===5?"STRONG RISE":bull===4?"WATCH RISE":bear===5?"STRONG FALL":bear===4?"WATCH FALL":"WAIT";
+    tr.cells[4].textContent=signal;
+    tr.cells[4].className=signal.includes("RISE")?"scanner-up":signal.includes("FALL")?"scanner-down":"";
   }
 
   function renderMarkets() {
