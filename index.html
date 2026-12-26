@@ -357,7 +357,7 @@ footer{margin-left:0}
         <div class="builder-fields">
           <div class="builder-field"><label class="small" for="builderName">STRATEGY NAME</label><input id="builderName" maxlength="48" value="Cooper EMA Pullback"></div>
           <div class="builder-field"><label class="small" for="builderMarket">MARKET SYMBOL</label><input id="builderMarket" maxlength="24" value="R_100" placeholder="e.g. R_100"></div>
-          <div class="builder-field"><label class="small" for="builderDirection">CONTRACT DIRECTION</label><select id="builderDirection"><option value="RISE">Rise</option><option value="FALL">Fall</option><option value="BOTH">Rise and Fall</option><option value="DIGITS">Digit contracts</option></select></div>
+          <div class="builder-field"><label class="small" for="builderDirection">DIGIT CONTRACT</label><select id="builderDirection"><option value="OVER">Over</option><option value="UNDER">Under</option></select></div>
           <div class="builder-field"><label class="small" for="builderDuration">ANALYSIS TIMEFRAME</label><select id="builderDuration"><option value="1">1 minute</option><option value="5">5 minutes</option></select></div>
           <div class="builder-field"><label class="small" for="builderStake">PLANNED DEMO STAKE (USD)</label><input id="builderStake" type="number" min="0.01" step="any" value="0.50"></div>
           <div class="builder-field"><label class="small" for="builderPreset">STRATEGY TEMPLATE</label><select id="builderPreset"><option value="ema">EMA pullback + RSI</option><option value="trend">Trend confirmation</option><option value="digits">Digit pattern (analysis only)</option><option value="custom">Custom conditions</option></select></div>
@@ -2191,7 +2191,7 @@ footer{margin-left:0}
     if (!item) return;
     el("builderName").value = item.name || "";
     el("builderMarket").value = item.market || "R_100";
-    el("builderDirection").value = item.direction || "RISE";
+    el("builderDirection").value = ["OVER","UNDER"].includes(item.direction) ? item.direction : "OVER";
     el("builderDuration").value = String(item.duration || 1);
     el("builderStake").value = String(item.stake || 0.5);
     el("builderPreset").value = item.preset || "custom";
@@ -2203,7 +2203,7 @@ footer{margin-left:0}
   function resetBuilderForm() {
     el("builderName").value = "Cooper EMA Pullback";
     el("builderMarket").value = state.selected || "R_100";
-    el("builderDirection").value = "RISE";
+    el("builderDirection").value = "OVER";
     el("builderDuration").value = "1";
     el("builderStake").value = "0.50";
     el("builderPreset").value = "ema";
@@ -2245,7 +2245,7 @@ footer{margin-left:0}
       custom:[]
     }[preset] || [];
     el("builderRules").querySelectorAll('input[type="checkbox"]').forEach(box => { box.checked = defaults.includes(box.value); });
-    if (preset === "digits") el("builderDirection").value = "DIGITS";
+    if (preset === "digits") el("builderDirection").value = "OVER";
   });
   renderBuilderStrategies();
 
