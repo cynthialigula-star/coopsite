@@ -1136,18 +1136,25 @@ footer{margin-left:0}
       return;
     }
     const closes=candles.map(c=>c.close), ema20=calculateEMA(closes,20), ema50=calculateEMA(closes,50), rsi=calculateRSI(closes,14);
-    const prev20=calculateEMA(closes.slice(0,-1),20), prev50=calculateEMA(closes.slice(0,-1),50);
+    const ema20ThreeBack=calculateEMA(closes.slice(0,-3),20), ema50ThreeBack=calculateEMA(closes.slice(0,-3),50);
     let tr=0; for(let i=candles.length-14;i<candles.length;i++){const c=candles[i],p=candles[i-1];tr+=Math.max(c.high-c.low,Math.abs(c.high-p.close),Math.abs(c.low-p.close));}
     const atr=tr/14, last=candles[candles.length-1], prior=candles[candles.length-2];
     const lookback=candles.slice(-21,-1), resistance=Math.max(...lookback.map(c=>c.high)), support=Math.min(...lookback.map(c=>c.low));
-    const rising=ema20>ema50 && ema20>prev20 && ema50>prev50;
-    const falling=ema20<ema50 && ema20<prev20 && ema50<prev50;
+    const emaBullAligned=ema20>ema50, emaBearAligned=ema20<ema50;
+    const emaBullSlope=ema20>ema20ThreeBack && ema50>ema50ThreeBack;
+    const emaBearSlope=ema20<ema20ThreeBack && ema50<ema50ThreeBack;
+    const rising=emaBullAligned && emaBullSlope;
+    const falling=emaBearAligned && emaBearSlope;
     const bullishPullback=last.low<=ema20+atr*.15 && last.close>ema20 && last.close>last.open && last.close>prior.high;
     const bearishPullback=last.high>=ema20-atr*.15 && last.close<ema20 && last.close<last.open && last.close<prior.low;
     const longReady=rising && bullishPullback && rsi>50 && rsi<70 && last.close<resistance;
     const shortReady=falling && bearishPullback && rsi<50 && rsi>30 && last.close>support;
     const missingChecks=[];
-    if (!rising && !falling) missingChecks.push("EMA trend");
+    if (!rising && !falling) {
+      if (!emaBullAligned && !emaBearAligned) missingChecks.push("EMA20/EMA50 crossover alignment");
+      else if (emaBullAligned && !emaBullSlope) missingChecks.push("bullish EMA slopes not confirmed over 3 candles");
+      else if (emaBearAligned && !emaBearSlope) missingChecks.push("bearish EMA slopes not confirmed over 3 candles");
+    }
     if (rising && !bullishPullback) missingChecks.push("rise pullback + bullish close above prior high");
     if (falling && !bearishPullback) missingChecks.push("fall pullback + bearish close below prior low");
     if (rising && !(rsi>50 && rsi<70)) missingChecks.push("rise RSI range (50-70)");
@@ -1156,7 +1163,7 @@ footer{margin-left:0}
     if (falling && !(last.close>support)) missingChecks.push("room above support");
     const rejectionText=missingChecks.length ? "Missing: "+missingChecks.join("; ")+".":"All checks aligned.";
     el("candleTrendValue").textContent=rising?"BULLISH":falling?"BEARISH":"MIXED";
-    el("candleTrendState").textContent="EMA20 "+ema20.toFixed(4)+" · EMA50 "+ema50.toFixed(4)+" · "+candles.length+" closed candles";
+    el("candleTrendState").textContent="EMA20 "+ema20.toFixed(4)+" · EMA50 "+ema50.toFixed(4)+" · "+(emaBullAligned?"EMA20 above EMA50":emaBearAligned?"EMA20 below EMA50":"EMAs crossed")+" · slope checked over 3 candles · "+candles.length+" closed candles";
     el("candleMomentumValue").textContent="RSI "+rsi.toFixed(1);
     el("candleMomentumState").textContent="14-candle ATR: "+atr.toFixed(5);
     el("candleLevelsValue").textContent="S "+support.toFixed(4)+" / R "+resistance.toFixed(4);
