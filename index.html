@@ -399,7 +399,7 @@ footer{margin-left:0}
     try {
       const saved = JSON.parse(localStorage.getItem(key) || "null");
       state.riskStats = saved && saved.day === day
-        ? { day, dailyProfit: Number(saved.dailyProfit) || 0, consecutiveLosses: Number(saved.consecutiveLosses) || 0, dailyLossLimit: Number(saved.dailyLossLimit) > 0 ? Number(saved.dailyLossLimit) : 2, targetProfit: Number(saved.targetProfit) > 0 ? Number(saved.targetProfit) : 2, locked: Boolean(saved.locked) }
+        ? { day, dailyProfit: Number(saved.dailyProfit) || 0, consecutiveLosses: Number(saved.consecutiveLosses) || 0, dailyLossLimit: Number(saved.dailyLossLimit) > 0 ? Number(saved.dailyLossLimit) : 2, targetProfit: Number(saved.targetProfit) > 0 ? Number(saved.targetProfit) : 2, locked: false }
         : { day, dailyProfit: 0, consecutiveLosses: 0, dailyLossLimit: 2, targetProfit: 2, locked: false };
       state.dailyLossLimit = state.riskStats.dailyLossLimit;
       state.targetProfit = state.riskStats.targetProfit;
@@ -416,7 +416,7 @@ footer{margin-left:0}
           state.riskStats.consecutiveLosses >= state.consecutiveLossLimit) state.riskStats.locked = true;
       localStorage.setItem(key, JSON.stringify(state.riskStats));
     } catch {
-      state.riskStats = { day, dailyProfit: 0, consecutiveLosses: 0, locked: true };
+      state.riskStats = { day, dailyProfit: 0, consecutiveLosses: 0, dailyLossLimit: 2, targetProfit: 2, locked: false };
     }
     return state.riskStats;
   }
@@ -436,10 +436,9 @@ footer{margin-left:0}
   function riskBlockReason(accountId) {
     const stats = state.riskStats || loadRiskStats(accountId);
     if (stats.day !== tradingDayKey()) loadRiskStats(accountId);
-    if (state.riskStats.locked) {
-      saveRiskStats(accountId);
-      return "Your daily risk limit is active. Trading is locked until the next day.";
-    }
+    // Do not trust an old persisted generic lock: daily stop-loss is warning-only.
+    // Recalculate hard blocks from the current target-profit and losing-streak rules.
+    state.riskStats.locked = false;
     if (state.riskStats.dailyProfit >= state.targetProfit) {
       state.riskStats.locked = true;
       saveRiskStats(accountId);
