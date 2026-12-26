@@ -544,18 +544,36 @@ footer{margin-left:0}
 
   function recordSettledTrade(contract, accountId) {
     const id = Number(contract.contract_id);
-    if (!Number.isSafeInteger(id) || state.settledContractIds.has(id) || !state.contractOwners.has(id)) return;
-    const profit = Number(contract.profit);
-    if (!Number.isFinite(profit)) return;
-    state.settledContractIds.add(id);
+    if (!Number.isSafeInteger(id) || id <= 0) return;
     const journal = state.journalEntries.find(x => Number(x.contractId) === id);
-    if (journal) {
-      journal.status = String(contract.status || (profit > 0 ? "WON" : profit < 0 ? "LOST" : "SOLD")).toUpperCase();
-      journal.profit = profit;
-      journal.exitPrice = contract.exit_tick != null ? String(contract.exit_tick) : (contract.sell_price != null ? String(contract.sell_price) : journal.exitPrice);
-      journal.entryPrice = contract.entry_tick != null ? String(contract.entry_tick) : journal.entryPrice;
-      journal.settledAt = Date.now();
+    if (!journal) {
+      // Recover a missing journal row from Deriv's final contract record.
+      state.journalEntries.unshift({
+        contractId: id,
+        time: Number(contract.date_start || contract.purchase_time || 0) * 1000 || Date.now(),
+        market: contract.underlying || contract.underlying_symbol || "Recovered position",
+        direction: contract.contract_type || "Unknown",
+        stake: Number(contract.buy_price || 0),
+        currency: contract.currency || "USD",
+        entryPrice: contract.entry_tick != null ? String(contract.entry_tick) : null,
+        exitPrice: contract.exit_tick != null ? String(contract.exit_tick) : (contract.sell_price != null ? String(contract.sell_price) : null),
+        profit: null,
+        status: "PENDING"
+      });
     }
+    const entry = state.journalEntries.find(x => Number(x.contractId) === id);
+    const rawProfit = contract.profit;
+    const profit = rawProfit == null || rawProfit === "" ? NaN : Number(rawProfit);
+    if (!entry || !Number.isFinite(profit)) return;
+    const finalStatus = String(contract.status || (profit > 0 ? "won" : profit < 0 ? "lost" : "sold")).toUpperCase();
+    const wasAlreadySettled = ["WON", "LOST", "SOLD", "EXPIRED"].includes(String(entry.status || "").toUpperCase());
+    if (wasAlreadySettled) return;
+    entry.status = finalStatus;
+    entry.profit = profit;
+    entry.exitPrice = contract.exit_tick != null ? String(contract.exit_tick) : (contract.sell_price != null ? String(contract.sell_price) : entry.exitPrice);
+    entry.entryPrice = contract.entry_tick != null ? String(contract.entry_tick) : entry.entryPrice;
+    entry.settledAt = Date.now();
+    state.settledContractIds.add(id);
     saveTradeJournal(accountId);
     const stats = state.riskStats || loadRiskStats(accountId);
     stats.dailyProfit = Math.round((stats.dailyProfit + profit) * 100) / 100;
@@ -1643,7 +1661,7 @@ footer{margin-left:0}
           const contractId = Number(contract.contract_id);
           if (!state.openContractIds.has(contractId)) return;
           const profit = Number(contract.profit);
-          const status = contract.status || (contract.is_sold ? "sold" : "open");
+          const status = String(contract.status || (contract.is_sold ? "sold" : "open")).toLowerCase();
           const resultText = selectedType.toUpperCase() + " contract #" + contract.contract_id + " · " + status +
             (Number.isFinite(profit) ? " · P/L " + profit.toFixed(2) + " " + (contract.currency || "USD") : "");
           el("tradeStatus").textContent = resultText;
