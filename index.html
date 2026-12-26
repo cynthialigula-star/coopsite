@@ -258,8 +258,12 @@ footer{margin-left:0}
       <div class="card"><div class="small">EMA 50</div><h2 id="ema50Value">—</h2><div class="small" id="ema50Trend">Need live data</div></div>
       <div class="card"><div class="small">RSI 14</div><h2 id="rsiValue">—</h2><div class="small" id="rsiState">Need live data</div></div>
       <div class="card"><div class="small">Strategy check</div><h3 id="strategySignal">WAIT</h3><div class="small" id="strategyReason">Select a market and collect at least 50 live ticks.</div></div>
+      <div class="card"><div class="small">MACD 12/26/9</div><h2 id="macdValue">—</h2><div class="small" id="macdState">Need live data</div></div>
+      <div class="card"><div class="small">Bollinger 20</div><h2 id="bollingerValue">—</h2><div class="small" id="bollingerState">Need live data</div></div>
+      <div class="card"><div class="small">Average tick movement</div><h2 id="atrValue">—</h2><div class="small" id="atrState">Need live data</div></div>
+      <div class="card"><div class="small">Confluence score</div><h2 id="confluenceValue">—</h2><div class="small" id="confluenceState">Need live data</div></div>
     </div>
-    <div class="notice">Analyzer uses live tick prices, not completed candle data. It can show EMA/RSI context, but it will not issue an entry signal until candle direction and pullback confirmation are implemented.</div>
+    <div class="notice">Uses live tick prices, not completed candles. It combines trend, momentum, MACD, Bollinger position and volatility. Signals remain WATCH/WAIT until candle-close and pullback confirmation are added; this is analysis, not a promise of profitable trades.</div>
   </section>
 
   <section class="section" id="scanner"><div class="section-head"><h2>Synthetic Indices Scanner</h2><span class="small" id="scannerStatus">Waiting for markets</span></div><div class="card"><div class="small" style="margin-bottom:10px">LIVE TICK SCAN · EMA 20 / EMA 50 / RSI 14</div><div style="overflow-x:auto"><table class="scanner-table"><thead><tr><th>Market</th><th>Price</th><th>Trend</th><th>RSI</th><th>Signal</th></tr></thead><tbody id="scannerRows"><tr><td colspan="5" class="small">Connect to Deriv to begin scanning.</td></tr></tbody></table></div><div class="small" style="margin-top:10px">Watches up to 20 additional Synthetic Indices. Trend context only; no trades are placed because candle-close and pullback confirmation are not yet available.</div></div></section>
@@ -812,15 +816,48 @@ footer{margin-left:0}
 
   function calculateRSI(values, period = 14) {
     if (values.length <= period) return null;
-    let gains = 0, losses = 0;
-    for (let i = values.length - period; i < values.length; i++) {
+    let gain = 0, loss = 0;
+    for (let i = 1; i <= period; i++) {
       const change = values[i] - values[i - 1];
-      if (change > 0) gains += change;
-      else losses -= change;
+      if (change > 0) gain += change; else loss -= change;
     }
-    if (losses === 0) return gains === 0 ? 50 : 100;
-    const rs = (gains / period) / (losses / period);
-    return 100 - (100 / (1 + rs));
+    let avgGain = gain / period, avgLoss = loss / period;
+    for (let i = period + 1; i < values.length; i++) {
+      const change = values[i] - values[i - 1];
+      avgGain = (avgGain * (period - 1) + Math.max(change, 0)) / period;
+      avgLoss = (avgLoss * (period - 1) + Math.max(-change, 0)) / period;
+    }
+    if (avgLoss === 0) return avgGain === 0 ? 50 : 100;
+    return 100 - (100 / (1 + avgGain / avgLoss));
+  }
+
+  function calculateMACD(values) {
+    if (values.length < 35) return null;
+    const fast = calculateEMA(values, 12), slow = calculateEMA(values, 26);
+    const macdSeries = [];
+    for (let i = 25; i < values.length; i++) {
+      const slice = values.slice(0, i + 1);
+      macdSeries.push(calculateEMA(slice, 12) - calculateEMA(slice, 26));
+    }
+    if (macdSeries.length < 9) return null;
+    const signal = calculateEMA(macdSeries, 9);
+    return { line: fast - slow, signal, histogram: fast - slow - signal };
+  }
+
+  function calculateBollinger(values, period = 20) {
+    if (values.length < period) return null;
+    const sample = values.slice(-period);
+    const mean = sample.reduce((sum, value) => sum + value, 0) / period;
+    const variance = sample.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / period;
+    const deviation = Math.sqrt(variance);
+    return { middle: mean, upper: mean + 2 * deviation, lower: mean - 2 * deviation };
+  }
+
+  function calculateAverageTickMove(values, period = 14) {
+    if (values.length <= period) return null;
+    let total = 0;
+    for (let i = values.length - period; i < values.length; i++) total += Math.abs(values[i] - values[i - 1]);
+    return total / period;
   }
 
   function updateAnalyzer(quote) {
@@ -831,39 +868,51 @@ footer{margin-left:0}
     state.analyzerPrices.push(quote);
     if (state.analyzerPrices.length > 300) state.analyzerPrices.shift();
     const prices = state.analyzerPrices;
-    const ema20 = calculateEMA(prices, 20);
-    const ema50 = calculateEMA(prices, 50);
-    const rsi = calculateRSI(prices, 14);
+    const ema20 = calculateEMA(prices, 20), ema50 = calculateEMA(prices, 50);
+    const rsi = calculateRSI(prices, 14), macd = calculateMACD(prices);
+    const bands = calculateBollinger(prices, 20), avgMove = calculateAverageTickMove(prices, 14);
     el("analyzerStatus").textContent = prices.length + " live ticks · " + state.selected;
-    if (ema20 === null || ema50 === null || rsi === null) {
+    const ready = ema20 !== null && ema50 !== null && rsi !== null && macd !== null && bands !== null && avgMove !== null;
+    if (!ready) {
       el("ema20Value").textContent = ema20 === null ? "—" : ema20.toFixed(4);
       el("ema50Value").textContent = ema50 === null ? "—" : ema50.toFixed(4);
       el("rsiValue").textContent = rsi === null ? "—" : rsi.toFixed(1);
-      el("ema20Trend").textContent = "Collecting ticks";
-      el("ema50Trend").textContent = "Collecting ticks";
-      el("rsiState").textContent = "Collecting ticks";
+      el("ema20Trend").textContent = el("ema50Trend").textContent = el("rsiState").textContent = "Collecting ticks";
+      el("macdValue").textContent = el("bollingerValue").textContent = el("atrValue").textContent = el("confluenceValue").textContent = "—";
+      el("macdState").textContent = el("bollingerState").textContent = el("atrState").textContent = el("confluenceState").textContent = "Collecting at least 50 ticks";
       el("strategySignal").textContent = "WAIT";
-      el("strategyReason").textContent = "At least 50 live ticks are needed before trend analysis.";
+      el("strategyReason").textContent = "Collect at least 50 live ticks for the full indicator set.";
       return;
     }
-    const previousEma20 = calculateEMA(prices.slice(0, -1), 20);
-    const previousEma50 = calculateEMA(prices.slice(0, -1), 50);
-    const ema20Up = previousEma20 !== null && ema20 > previousEma20;
-    const ema50Up = previousEma50 !== null && ema50 > previousEma50;
-    const ema20Down = previousEma20 !== null && ema20 < previousEma20;
-    const ema50Down = previousEma50 !== null && ema50 < previousEma50;
-    el("ema20Value").textContent = ema20.toFixed(4);
-    el("ema50Value").textContent = ema50.toFixed(4);
+    const prev20 = calculateEMA(prices.slice(0, -1), 20), prev50 = calculateEMA(prices.slice(0, -1), 50);
+    const up20 = prev20 !== null && ema20 > prev20, up50 = prev50 !== null && ema50 > prev50;
+    const down20 = prev20 !== null && ema20 < prev20, down50 = prev50 !== null && ema50 < prev50;
+    const bullish = ema20 > ema50 && up20 && up50 && rsi > 50 && macd.histogram > 0;
+    const bearish = ema20 < ema50 && down20 && down50 && rsi < 50 && macd.histogram < 0;
+    let longScore = 0, shortScore = 0;
+    if (ema20 > ema50) longScore++; if (ema20 < ema50) shortScore++;
+    if (up20 && up50) longScore++; if (down20 && down50) shortScore++;
+    if (rsi > 50 && rsi < 70) longScore++; if (rsi < 50 && rsi > 30) shortScore++;
+    if (macd.histogram > 0) longScore++; if (macd.histogram < 0) shortScore++;
+    if (quote > bands.middle) longScore++; if (quote < bands.middle) shortScore++;
+    el("ema20Value").textContent = ema20.toFixed(4); el("ema50Value").textContent = ema50.toFixed(4);
     el("rsiValue").textContent = rsi.toFixed(1);
-    el("ema20Trend").textContent = ema20Up ? "Rising" : ema20Down ? "Falling" : "Flat";
-    el("ema50Trend").textContent = ema50Up ? "Rising" : ema50Down ? "Falling" : "Flat";
-    el("rsiState").textContent = rsi > 50 ? "Above 50 · bullish momentum" : rsi < 50 ? "Below 50 · bearish momentum" : "Neutral";
-    let reason = "Waiting for a pullback and a confirmed candle close at EMA 20.";
-    if (ema20 > ema50 && ema20Up && ema50Up && rsi > 50) reason = "Bullish trend conditions present. Still waiting for pullback and bullish candle confirmation.";
-    else if (ema20 < ema50 && ema20Down && ema50Down && rsi < 50) reason = "Bearish trend conditions present. Still waiting for pullback and bearish candle confirmation.";
-    else reason = "Full trend conditions are not aligned. No entry.";
+    el("ema20Trend").textContent = up20 ? "Rising" : down20 ? "Falling" : "Flat";
+    el("ema50Trend").textContent = up50 ? "Rising" : down50 ? "Falling" : "Flat";
+    el("rsiState").textContent = rsi > 70 ? "Overbought zone" : rsi < 30 ? "Oversold zone" : rsi > 50 ? "Bullish momentum" : "Bearish momentum";
+    el("macdValue").textContent = macd.histogram.toFixed(5);
+    el("macdState").textContent = macd.histogram > 0 ? "Positive momentum" : macd.histogram < 0 ? "Negative momentum" : "Neutral";
+    el("bollingerValue").textContent = quote > bands.upper ? "Above upper" : quote < bands.lower ? "Below lower" : quote >= bands.middle ? "Upper half" : "Lower half";
+    el("bollingerState").textContent = "Middle " + bands.middle.toFixed(4) + " · range " + (bands.upper - bands.lower).toFixed(4);
+    el("atrValue").textContent = avgMove.toFixed(5);
+    el("atrState").textContent = "Mean absolute move per tick · not candle ATR";
+    const score = Math.max(longScore, shortScore);
+    el("confluenceValue").textContent = score + "/5";
+    el("confluenceState").textContent = longScore > shortScore ? "Bullish checks lead" : shortScore > longScore ? "Bearish checks lead" : "No directional advantage";
     el("strategySignal").textContent = "WAIT";
-    el("strategyReason").textContent = reason;
+    el("strategyReason").textContent = bullish ? "Bullish trend + momentum alignment (" + longScore + "/5). Wait for a genuine pullback and bullish candle close." :
+      bearish ? "Bearish trend + momentum alignment (" + shortScore + "/5). Wait for a genuine pullback and bearish candle close." :
+      "Indicators are mixed or trend is weak. No entry; protect capital and wait.";
   }
 
   function addTick(quote, epoch) {
