@@ -251,10 +251,21 @@ footer{margin-left:0}
     </div>
   </section>
 
-  <section class="section" id="tools">
-    <div class="section-head"><h2>Trading Workspace</h2><span class="small">Development modules</span></div>
+  <section class="section" id="analyzer">
+    <div class="section-head"><h2>Live Market Analyzer</h2><span class="small" id="analyzerStatus">Waiting for live ticks</span></div>
     <div class="grid">
-      <div class="card module"><h3>Market Analyzer</h3><p>Market data analysis and technical indicators.</p><span class="tag">NOT ACTIVE YET</span></div>
+      <div class="card"><div class="small">EMA 20</div><h2 id="ema20Value">—</h2><div class="small" id="ema20Trend">Need live data</div></div>
+      <div class="card"><div class="small">EMA 50</div><h2 id="ema50Value">—</h2><div class="small" id="ema50Trend">Need live data</div></div>
+      <div class="card"><div class="small">RSI 14</div><h2 id="rsiValue">—</h2><div class="small" id="rsiState">Need live data</div></div>
+      <div class="card"><div class="small">Strategy check</div><h3 id="strategySignal">WAIT</h3><div class="small" id="strategyReason">Select a market and collect at least 50 live ticks.</div></div>
+    </div>
+    <div class="notice">Analyzer uses live tick prices, not completed candle data. It can show EMA/RSI context, but it will not issue an entry signal until candle direction and pullback confirmation are implemented.</div>
+  </section>
+
+  <section class="section" id="tools">
+    <div class="section-head"><h2>Trading Workspace</h2><span class="small">Modules in development</span></div>
+    <div class="grid">
+      <div class="card module"><h3>Market Analyzer</h3><p>Live EMA 20, EMA 50 and RSI 14 are shown above.</p><span class="tag">LIVE DATA</span></div>
       <div class="card module"><h3>AI Market Scanner</h3><p>Scan available Synthetic Indices for configured trading conditions.</p><span class="tag">NOT ACTIVE YET</span></div>
       <div class="card module"><h3>Manual Trader</h3><p>Manual contract controls with confirmation and risk settings.</p><span class="tag">NOT ACTIVE YET</span></div>
       <div class="card module"><h3>Bulk Trader</h3><p>Controlled multi-contract execution with trade limits.</p><span class="tag">NOT ACTIVE YET</span></div>
@@ -286,6 +297,8 @@ footer{margin-left:0}
     selected: null,
     tickSubscription: null,
     tickSubscriptionSymbol: null,
+    analyzerPrices: [],
+    analyzerSymbol: null,
     accountWs: null,
     accountConnections: new Map(),
     desiredAccounts: new Set(),
@@ -677,6 +690,17 @@ footer{margin-left:0}
     state.tickSubscription = null;
     state.tickSubscriptionSymbol = null;
     state.selected = symbol;
+    state.analyzerSymbol = symbol;
+    state.analyzerPrices = [];
+    el("analyzerStatus").textContent = "Collecting live ticks";
+    el("ema20Value").textContent = "—";
+    el("ema50Value").textContent = "—";
+    el("rsiValue").textContent = "—";
+    el("ema20Trend").textContent = "Need live data";
+    el("ema50Trend").textContent = "Need live data";
+    el("rsiState").textContent = "Need live data";
+    el("strategySignal").textContent = "WAIT";
+    el("strategyReason").textContent = "Collect at least 50 live ticks.";
     state.durationRules = null;
     state.contractsForRequestId = null;
     clearTimeout(state.quoteTimer);
@@ -741,7 +765,72 @@ footer{margin-left:0}
     }
   }
 
+  function calculateEMA(values, period) {
+    if (values.length < period) return null;
+    const multiplier = 2 / (period + 1);
+    let ema = values.slice(0, period).reduce((sum, value) => sum + value, 0) / period;
+    for (let i = period; i < values.length; i++) ema = (values[i] - ema) * multiplier + ema;
+    return ema;
+  }
+
+  function calculateRSI(values, period = 14) {
+    if (values.length <= period) return null;
+    let gains = 0, losses = 0;
+    for (let i = values.length - period; i < values.length; i++) {
+      const change = values[i] - values[i - 1];
+      if (change > 0) gains += change;
+      else losses -= change;
+    }
+    if (losses === 0) return gains === 0 ? 50 : 100;
+    const rs = (gains / period) / (losses / period);
+    return 100 - (100 / (1 + rs));
+  }
+
+  function updateAnalyzer(quote) {
+    if (state.analyzerSymbol !== state.selected) {
+      state.analyzerSymbol = state.selected;
+      state.analyzerPrices = [];
+    }
+    state.analyzerPrices.push(quote);
+    if (state.analyzerPrices.length > 300) state.analyzerPrices.shift();
+    const prices = state.analyzerPrices;
+    const ema20 = calculateEMA(prices, 20);
+    const ema50 = calculateEMA(prices, 50);
+    const rsi = calculateRSI(prices, 14);
+    el("analyzerStatus").textContent = prices.length + " live ticks · " + state.selected;
+    if (ema20 === null || ema50 === null || rsi === null) {
+      el("ema20Value").textContent = ema20 === null ? "—" : ema20.toFixed(4);
+      el("ema50Value").textContent = ema50 === null ? "—" : ema50.toFixed(4);
+      el("rsiValue").textContent = rsi === null ? "—" : rsi.toFixed(1);
+      el("ema20Trend").textContent = "Collecting ticks";
+      el("ema50Trend").textContent = "Collecting ticks";
+      el("rsiState").textContent = "Collecting ticks";
+      el("strategySignal").textContent = "WAIT";
+      el("strategyReason").textContent = "At least 50 live ticks are needed before trend analysis.";
+      return;
+    }
+    const previousEma20 = calculateEMA(prices.slice(0, -1), 20);
+    const previousEma50 = calculateEMA(prices.slice(0, -1), 50);
+    const ema20Up = previousEma20 !== null && ema20 > previousEma20;
+    const ema50Up = previousEma50 !== null && ema50 > previousEma50;
+    const ema20Down = previousEma20 !== null && ema20 < previousEma20;
+    const ema50Down = previousEma50 !== null && ema50 < previousEma50;
+    el("ema20Value").textContent = ema20.toFixed(4);
+    el("ema50Value").textContent = ema50.toFixed(4);
+    el("rsiValue").textContent = rsi.toFixed(1);
+    el("ema20Trend").textContent = ema20Up ? "Rising" : ema20Down ? "Falling" : "Flat";
+    el("ema50Trend").textContent = ema50Up ? "Rising" : ema50Down ? "Falling" : "Flat";
+    el("rsiState").textContent = rsi > 50 ? "Above 50 · bullish momentum" : rsi < 50 ? "Below 50 · bearish momentum" : "Neutral";
+    let reason = "Waiting for a pullback and a confirmed candle close at EMA 20.";
+    if (ema20 > ema50 && ema20Up && ema50Up && rsi > 50) reason = "Bullish trend conditions present. Still waiting for pullback and bullish candle confirmation.";
+    else if (ema20 < ema50 && ema20Down && ema50Down && rsi < 50) reason = "Bearish trend conditions present. Still waiting for pullback and bearish candle confirmation.";
+    else reason = "Full trend conditions are not aligned. No entry.";
+    el("strategySignal").textContent = "WAIT";
+    el("strategyReason").textContent = reason;
+  }
+
   function addTick(quote, epoch) {
+    updateAnalyzer(quote);
     const row = document.createElement("div");
     row.className = "tick";
 
