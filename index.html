@@ -677,19 +677,24 @@ footer{margin-left:0}
       }
       return;
     }
-    if (data.msg_type === "candles" && data.candles && state.candleSymbol === state.selected) {
+    if (data.msg_type === "candles" && data.candles &&
+        state.candleSymbol === state.selected &&
+        state.candleSubscription &&
+        data.subscription?.id === state.candleSubscription) {
       state.candleHistory = data.candles.map(c => ({ epoch:Number(c.epoch), open:Number(c.open), high:Number(c.high), low:Number(c.low), close:Number(c.close) })).filter(c => [c.epoch,c.open,c.high,c.low,c.close].every(Number.isFinite)).slice(-150);
       updateCandleAnalyzer();
       return;
     }
-    if (data.msg_type === "candle" && data.candle && state.candleSymbol === state.selected) {
+    if (data.msg_type === "candle" && data.candle &&
+        state.candleSymbol === state.selected &&
+        state.candleSubscription &&
+        data.subscription?.id === state.candleSubscription) {
       const c=data.candle, next={epoch:Number(c.epoch),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)};
       if ([next.epoch,next.open,next.high,next.low,next.close].every(Number.isFinite)) {
         const last=state.candleHistory[state.candleHistory.length-1];
         if (last && last.epoch===next.epoch) state.candleHistory[state.candleHistory.length-1]=next;
         else state.candleHistory.push(next);
         state.candleHistory=state.candleHistory.slice(-150);
-        state.candleSubscription=data.subscription?.id || state.candleSubscription;
         updateCandleAnalyzer();
       }
       return;
