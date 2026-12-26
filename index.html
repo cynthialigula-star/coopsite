@@ -262,8 +262,12 @@ footer{margin-left:0}
       <div class="card"><div class="small">Bollinger 20</div><h2 id="bollingerValue">—</h2><div class="small" id="bollingerState">Need live data</div></div>
       <div class="card"><div class="small">Average tick movement</div><h2 id="atrValue">—</h2><div class="small" id="atrState">Need live data</div></div>
       <div class="card"><div class="small">Confluence score</div><h2 id="confluenceValue">—</h2><div class="small" id="confluenceState">Need live data</div></div>
+      <div class="card"><div class="small">1-minute candle trend</div><h2 id="candleTrendValue">—</h2><div class="small" id="candleTrendState">Waiting for candle history</div></div>
+      <div class="card"><div class="small">Candle RSI / ATR</div><h2 id="candleMomentumValue">—</h2><div class="small" id="candleMomentumState">Waiting for candle history</div></div>
+      <div class="card"><div class="small">Support / resistance</div><h2 id="candleLevelsValue">—</h2><div class="small" id="candleLevelsState">Need completed candles</div></div>
+      <div class="card"><div class="small">Candle setup</div><h2 id="candleSetupValue">WAIT</h2><div class="small" id="candleSetupState">Waiting for completed candles</div></div>
     </div>
-    <div class="notice">Uses live tick prices, not completed candles. It combines trend, momentum, MACD, Bollinger position and volatility. Signals remain WATCH/WAIT until candle-close and pullback confirmation are added; this is analysis, not a promise of profitable trades.</div>
+    <div class="notice">Tick indicators and 1-minute completed-candle analysis are separate. A setup requires trend alignment, a pullback to EMA20, a confirming candle close and momentum confirmation. Signals are educational filters, not guarantees of profit.</div>
   </section>
 
   <section class="section" id="scanner"><div class="section-head"><h2>Synthetic Indices Scanner</h2><span class="small" id="scannerStatus">Waiting for markets</span></div><div class="card"><div class="small" style="margin-bottom:10px">LIVE TICK SCAN · EMA 20 / EMA 50 / RSI 14</div><div style="overflow-x:auto"><table class="scanner-table"><thead><tr><th>Market</th><th>Price</th><th>Trend</th><th>RSI</th><th>Signal</th></tr></thead><tbody id="scannerRows"><tr><td colspan="5" class="small">Connect to Deriv to begin scanning.</td></tr></tbody></table></div><div class="small" style="margin-top:10px">Watches up to 20 additional Synthetic Indices. Trend context only; no trades are placed because candle-close and pullback confirmation are not yet available.</div></div></section>
@@ -303,6 +307,10 @@ footer{margin-left:0}
     tickSubscription: null,
     tickSubscriptionSymbol: null,
     analyzerPrices: [],
+    candleHistory: [],
+    candleSubscription: null,
+    candleRequestId: null,
+    candleSymbol: null,
     scannerSubscriptions: new Map(),
     scannerSymbols: new Set(),
     scannerData: new Map(),
@@ -587,6 +595,32 @@ footer{margin-left:0}
       return;
     }
 
+    if ((data.msg_type === "history" || data.msg_type === "candles") && data.req_id === state.candleRequestId && state.candleSymbol === state.selected) {
+      const rows = data.candles || (data.history && data.history.candles) || [];
+      if (Array.isArray(rows)) {
+        state.candleHistory = rows.map(c => ({ epoch:Number(c.epoch), open:Number(c.open), high:Number(c.high), low:Number(c.low), close:Number(c.close) })).filter(c => [c.epoch,c.open,c.high,c.low,c.close].every(Number.isFinite)).slice(-150);
+        state.candleSubscription = data.subscription && data.subscription.id ? data.subscription.id : null;
+        updateCandleAnalyzer();
+      }
+      return;
+    }
+    if (data.msg_type === "candles" && data.candles && state.candleSymbol === state.selected) {
+      state.candleHistory = data.candles.map(c => ({ epoch:Number(c.epoch), open:Number(c.open), high:Number(c.high), low:Number(c.low), close:Number(c.close) })).filter(c => [c.epoch,c.open,c.high,c.low,c.close].every(Number.isFinite)).slice(-150);
+      updateCandleAnalyzer();
+      return;
+    }
+    if (data.msg_type === "candle" && data.candle && state.candleSymbol === state.selected) {
+      const c=data.candle, next={epoch:Number(c.epoch),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close)};
+      if ([next.epoch,next.open,next.high,next.low,next.close].every(Number.isFinite)) {
+        const last=state.candleHistory[state.candleHistory.length-1];
+        if (last && last.epoch===next.epoch) state.candleHistory[state.candleHistory.length-1]=next;
+        else state.candleHistory.push(next);
+        state.candleHistory=state.candleHistory.slice(-150);
+        state.candleSubscription=data.subscription?.id || state.candleSubscription;
+        updateCandleAnalyzer();
+      }
+      return;
+    }
     if (data.msg_type === "active_symbols") {
       const list = Array.isArray(data.active_symbols) ? data.active_symbols : [];
       state.markets = list
@@ -733,7 +767,18 @@ footer{margin-left:0}
     state.selected = symbol;
     state.analyzerSymbol = symbol;
     state.analyzerPrices = [];
-    el("analyzerStatus").textContent = "Collecting live ticks";
+    state.candleHistory = [];
+    state.candleSubscription = null;
+    state.candleSymbol = symbol;
+    el("candleTrendValue").textContent = "Loading...";
+    el("candleTrendState").textContent = "Requesting 1-minute candles";
+    el("candleMomentumValue").textContent = "—";
+    el("candleMomentumState").textContent = "Waiting for history";
+    el("candleLevelsValue").textContent = "—";
+    el("candleLevelsState").textContent = "Waiting for history";
+    el("candleSetupValue").textContent = "WAIT";
+    el("candleSetupState").textContent = "Waiting for completed candles";
+    el("analyzerStatus").textContent = "Collecting live ticks and candles";
     el("ema20Value").textContent = "—";
     el("ema50Value").textContent = "—";
     el("rsiValue").textContent = "—";
@@ -771,6 +816,8 @@ footer{margin-left:0}
         });
         state.contractsForRequestId = ++state.requestId;
         send({ contracts_for: symbol, req_id: state.contractsForRequestId });
+        state.candleRequestId = ++state.requestId;
+        send({ ticks_history: symbol, style: "candles", granularity: 60, count: 120, end: "latest", subscribe: 1, req_id: state.candleRequestId });
         el("quoteDetails").textContent = "Checking whether this market supports the selected duration...";
       } catch (error) {
         showError(error.message);
@@ -913,6 +960,43 @@ footer{margin-left:0}
     el("strategyReason").textContent = bullish ? "Bullish trend + momentum alignment (" + longScore + "/5). Wait for a genuine pullback and bullish candle close." :
       bearish ? "Bearish trend + momentum alignment (" + shortScore + "/5). Wait for a genuine pullback and bearish candle close." :
       "Indicators are mixed or trend is weak. No entry; protect capital and wait.";
+  }
+
+
+  function updateCandleAnalyzer() {
+    const now=Math.floor(Date.now()/1000);
+    const candles=state.candleHistory.filter(c=>c.epoch+60<=now);
+    if (candles.length<55) {
+      el("candleTrendValue").textContent="Collecting";
+      el("candleTrendState").textContent=candles.length+" completed 1-minute candles · need 55";
+      el("candleMomentumValue").textContent="—";
+      el("candleMomentumState").textContent="Waiting for enough completed candles";
+      el("candleLevelsValue").textContent="—";
+      el("candleLevelsState").textContent="Need more completed candles";
+      el("candleSetupValue").textContent="WAIT";
+      el("candleSetupState").textContent="No entry until candle history is ready.";
+      return;
+    }
+    const closes=candles.map(c=>c.close), ema20=calculateEMA(closes,20), ema50=calculateEMA(closes,50), rsi=calculateRSI(closes,14);
+    const prev20=calculateEMA(closes.slice(0,-1),20), prev50=calculateEMA(closes.slice(0,-1),50);
+    let tr=0; for(let i=candles.length-14;i<candles.length;i++){const c=candles[i],p=candles[i-1];tr+=Math.max(c.high-c.low,Math.abs(c.high-p.close),Math.abs(c.low-p.close));}
+    const atr=tr/14, last=candles[candles.length-1], prior=candles[candles.length-2];
+    const lookback=candles.slice(-21,-1), resistance=Math.max(...lookback.map(c=>c.high)), support=Math.min(...lookback.map(c=>c.low));
+    const rising=ema20>ema50 && ema20>prev20 && ema50>prev50;
+    const falling=ema20<ema50 && ema20<prev20 && ema50<prev50;
+    const bullishPullback=last.low<=ema20+atr*.15 && last.close>ema20 && last.close>last.open && last.close>prior.high;
+    const bearishPullback=last.high>=ema20-atr*.15 && last.close<ema20 && last.close<last.open && last.close<prior.low;
+    const longReady=rising && bullishPullback && rsi>50 && rsi<70 && last.close<resistance;
+    const shortReady=falling && bearishPullback && rsi<50 && rsi>30 && last.close>support;
+    el("candleTrendValue").textContent=rising?"BULLISH":falling?"BEARISH":"MIXED";
+    el("candleTrendState").textContent="EMA20 "+ema20.toFixed(4)+" · EMA50 "+ema50.toFixed(4)+" · "+candles.length+" closed candles";
+    el("candleMomentumValue").textContent="RSI "+rsi.toFixed(1);
+    el("candleMomentumState").textContent="14-candle ATR: "+atr.toFixed(5);
+    el("candleLevelsValue").textContent="S "+support.toFixed(4)+" / R "+resistance.toFixed(4);
+    el("candleLevelsState").textContent="Recent 20-candle range · reference levels, not guaranteed barriers";
+    el("candleSetupValue").textContent=longReady?"WATCH RISE":shortReady?"WATCH FALL":"WAIT";
+    el("candleSetupState").textContent=longReady?"Trend, pullback, bullish close and RSI align. Verify market conditions before any trade.":shortReady?"Trend, pullback, bearish close and RSI align. Verify market conditions before any trade.":"No complete setup: wait for trend + pullback + confirming close + momentum.";
+    el("analyzerStatus").textContent=candles.length+" completed 1-minute candles + live ticks · "+state.selected;
   }
 
   function addTick(quote, epoch) {
