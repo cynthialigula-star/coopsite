@@ -982,8 +982,6 @@ footer{margin-left:0}
     const prev20 = calculateEMA(prices.slice(0, -1), 20), prev50 = calculateEMA(prices.slice(0, -1), 50);
     const up20 = prev20 !== null && ema20 > prev20, up50 = prev50 !== null && ema50 > prev50;
     const down20 = prev20 !== null && ema20 < prev20, down50 = prev50 !== null && ema50 < prev50;
-    const bullish = ema20 > ema50 && up20 && up50 && rsi > 50 && macd.histogram > 0;
-    const bearish = ema20 < ema50 && down20 && down50 && rsi < 50 && macd.histogram < 0;
     let longScore = 0, shortScore = 0;
     if (ema20 > ema50) longScore++; if (ema20 < ema50) shortScore++;
     if (up20 && up50) longScore++; if (down20 && down50) shortScore++;
@@ -1002,12 +1000,29 @@ footer{margin-left:0}
     el("atrValue").textContent = avgMove.toFixed(5);
     el("atrState").textContent = "Mean absolute move per tick · not candle ATR";
     const score = Math.max(longScore, shortScore);
+    const direction = longScore > shortScore ? "BULLISH" : shortScore > longScore ? "BEARISH" : "MIXED";
+    const aligned = direction === "BULLISH" ? longScore : direction === "BEARISH" ? shortScore : score;
+    const biasReady = aligned >= 4 && direction !== "MIXED";
     el("confluenceValue").textContent = score + "/5";
-    el("confluenceState").textContent = longScore > shortScore ? "Bullish checks lead" : shortScore > longScore ? "Bearish checks lead" : "No directional advantage";
-    el("strategySignal").textContent = "WAIT";
-    el("strategyReason").textContent = bullish ? "Bullish trend + momentum alignment (" + longScore + "/5). Wait for a genuine pullback and bullish candle close." :
-      bearish ? "Bearish trend + momentum alignment (" + shortScore + "/5). Wait for a genuine pullback and bearish candle close." :
-      "Indicators are mixed or trend is weak. No entry; protect capital and wait.";
+    el("confluenceState").textContent = direction === "MIXED" ? "No directional advantage" : direction + " checks lead · " + aligned + " of 5";
+    el("strategySignal").textContent = biasReady ? direction + " BIAS · WAIT" : "WAIT";
+    const missing = [];
+    if (direction === "BULLISH") {
+      if (!(ema20 > ema50)) missing.push("EMA20 above EMA50");
+      if (!(up20 && up50)) missing.push("both EMAs rising");
+      if (!(rsi > 50 && rsi < 70)) missing.push("RSI in 50–70 range");
+      if (!(macd.histogram > 0)) missing.push("positive MACD");
+      if (!(quote > bands.middle)) missing.push("price above Bollinger middle");
+    } else if (direction === "BEARISH") {
+      if (!(ema20 < ema50)) missing.push("EMA20 below EMA50");
+      if (!(down20 && down50)) missing.push("both EMAs falling");
+      if (!(rsi < 50 && rsi > 30)) missing.push("RSI in 30–50 range");
+      if (!(macd.histogram < 0)) missing.push("negative MACD");
+      if (!(quote < bands.middle)) missing.push("price below Bollinger middle");
+    }
+    el("strategyReason").textContent = biasReady
+      ? direction + " bias (" + aligned + "/5 checks). Still WAIT: the separate 1-minute candle analyzer must confirm a pullback and closing candle. " + (missing.length ? "Not aligned: " + missing.join(", ") + "." : "Tick filters aligned; candle confirmation is still required.")
+      : "No strong direction (" + (direction === "MIXED" ? "balanced checks" : aligned + "/5 checks") + "). WAIT for clearer trend and momentum; do not force an entry.";
   }
 
 
