@@ -319,6 +319,9 @@ footer{margin-left:0}
     analyzerSymbol: null,
     accountWs: null,
     accountConnections: new Map(),
+    accountTickRequestId: null,
+    accountTickSymbol: null,
+    accountTickSubscription: null,
     desiredAccounts: new Set(),
     balanceSubscription: null,
     quoteRequestId: null,
@@ -589,6 +592,20 @@ footer{margin-left:0}
           el("livePrice").textContent = "No live price";
           el("priceTime").textContent = "Deriv rejected the live feed for " + failedSymbol + ": " + message;
           showError("Selected market feed failed (" + failedSymbol + "): " + message);
+          // Try the already-connected account socket as a backup market-data feed.
+          const accountSocket = state.accountWs;
+          if (accountSocket && accountSocket.readyState === WebSocket.OPEN) {
+            try {
+              state.accountTickSymbol = failedSymbol;
+              state.accountTickRequestId = ++state.requestId + 7000;
+              state.accountTickSubscription = null;
+              accountSocket.send(JSON.stringify({ ticks: failedSymbol, subscribe: 1, req_id: state.accountTickRequestId }));
+              el("priceTime").textContent = "Public feed unavailable. Trying your connected Deriv account feed...";
+              el("scannerStatus").textContent = "Using authenticated account feed fallback for " + failedSymbol + ".";
+            } catch (fallbackError) {
+              el("priceTime").textContent = "Both market-data routes are unavailable: " + fallbackError.message;
+            }
+          }
         } else {
           el("scannerStatus").textContent = "Feed unavailable for " + failedSymbol + ": " + message;
         }
@@ -1340,6 +1357,10 @@ footer{margin-left:0}
             el("tradeStatus").textContent = "Contract status stream error: " + (message.error.message || "Reconnect to check the open contract.");
             return;
           }
+          if (message.req_id === state.accountTickRequestId) {
+            el("priceTime").textContent = "Authenticated backup feed also rejected " + state.accountTickSymbol + ": " + (message.error.message || "Unknown feed error.");
+            return;
+          }
           el("balanceStatus").textContent = message.error.message || "Balance request failed.";
           return;
         }
@@ -1452,6 +1473,22 @@ footer{margin-left:0}
             state.quoteProposal = null;
             state.quoteContext = null;
             el("buyDemoBtn").disabled = true;
+          }
+          return;
+        }
+        if (message.msg_type === "tick" && message.tick && state.accountTickSymbol &&
+            message.tick.symbol === state.accountTickSymbol && el("accountSelect").value === accountId) {
+          const fallbackQuote = Number(message.tick.quote);
+          if (Number.isFinite(fallbackQuote)) {
+            const selectedMarket = state.markets.find(m => m.underlying_symbol === state.accountTickSymbol);
+            const fallbackPip = selectedMarket ? Number(selectedMarket.pip_size) : NaN;
+            const fallbackPrecision = Number.isFinite(fallbackPip) && fallbackPip > 0
+              ? Math.max(0, Math.min(8, Math.round(-Math.log10(fallbackPip)))) : 4;
+            el("livePrice").textContent = fallbackQuote.toFixed(fallbackPrecision);
+            el("priceTime").textContent = "Live price via authenticated Deriv account feed · " +
+              (message.tick.epoch ? new Date(Number(message.tick.epoch) * 1000).toLocaleTimeString() : new Date().toLocaleTimeString());
+            addTick(fallbackQuote, message.tick.epoch);
+            if (message.subscription && message.subscription.id) state.accountTickSubscription = message.subscription.id;
           }
           return;
         }
