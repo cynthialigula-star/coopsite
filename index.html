@@ -454,15 +454,6 @@ footer{margin-left:0}
   }
 
   function riskBlockReason(accountId) {
-    const journal = state.journalEntries.find(x => Number(x.contractId) === id);
-    if (journal) {
-      journal.status = String(contract.status || (profit > 0 ? "WON" : profit < 0 ? "LOST" : "SOLD")).toUpperCase();
-      journal.profit = profit;
-      journal.exitPrice = contract.exit_tick != null ? String(contract.exit_tick) : (contract.sell_price != null ? String(contract.sell_price) : journal.exitPrice);
-      journal.entryPrice = contract.entry_tick != null ? String(contract.entry_tick) : journal.entryPrice;
-      journal.settledAt = Date.now();
-    }
-    saveTradeJournal(accountId);
     const stats = state.riskStats || loadRiskStats(accountId);
     if (stats.day !== tradingDayKey()) loadRiskStats(accountId);
     // Do not trust an old persisted generic lock: daily stop-loss is warning-only.
@@ -557,6 +548,15 @@ footer{margin-left:0}
     const profit = Number(contract.profit);
     if (!Number.isFinite(profit)) return;
     state.settledContractIds.add(id);
+    const journal = state.journalEntries.find(x => Number(x.contractId) === id);
+    if (journal) {
+      journal.status = String(contract.status || (profit > 0 ? "WON" : profit < 0 ? "LOST" : "SOLD")).toUpperCase();
+      journal.profit = profit;
+      journal.exitPrice = contract.exit_tick != null ? String(contract.exit_tick) : (contract.sell_price != null ? String(contract.sell_price) : journal.exitPrice);
+      journal.entryPrice = contract.entry_tick != null ? String(contract.entry_tick) : journal.entryPrice;
+      journal.settledAt = Date.now();
+    }
+    saveTradeJournal(accountId);
     const stats = state.riskStats || loadRiskStats(accountId);
     stats.dailyProfit = Math.round((stats.dailyProfit + profit) * 100) / 100;
     if (profit < 0) stats.consecutiveLosses += 1;
