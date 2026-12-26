@@ -358,7 +358,7 @@ footer{margin-left:0}
           <div class="builder-field"><label class="small" for="builderName">STRATEGY NAME</label><input id="builderName" maxlength="48" value="Cooper Over 2"></div>
           <div class="builder-field"><label class="small" for="builderMarkets">MARKETS (SELECT ONE OR MORE)</label><select id="builderMarkets" multiple size="6" aria-describedby="builderMarketHelp"></select><div class="small" id="builderMarketHelp">Connect to Deriv to load available Synthetic Indices. Select several with your device's multi-select controls.</div></div>
           <div class="builder-field"><label class="small" for="builderContractType">CONTRACT TYPE</label><select id="builderContractType">
-            <option value="DIGITOVER">Over 2</option><option value="CALL">Rise</option><option value="PUT">Fall</option>
+            <option value="DIGITOVER">Over 2</option><option value="OVER_CUSTOM">Over (custom barrier)</option><option value="CALL">Rise</option><option value="PUT">Fall</option>
             <option value="DIGITEVEN">Even</option><option value="DIGITODD">Odd</option>
             <option value="DIGITMATCH">Matches</option><option value="DIGITDIFF">Differs</option>
             <option value="DIGITUNDER">Under</option>
@@ -2199,7 +2199,7 @@ footer{margin-left:0}
       const meta = document.createElement("small");
       const markets = Array.isArray(item.markets) && item.markets.length ? item.markets : [item.market || "R_100"];
       const contractNames = {CALL:"Rise",PUT:"Fall",DIGITEVEN:"Even",DIGITODD:"Odd",DIGITMATCH:"Matches",DIGITDIFF:"Differs",DIGITOVER:"Over",DIGITUNDER:"Under"};
-      meta.textContent = markets.join(", ") + " · " + (item.contractLabel || contractNames[item.contractType] || "Over 2") + (["DIGITOVER","DIGITUNDER","DIGITMATCH","DIGITDIFF"].includes(item.contractType) ? " · digit " + (item.barrier ?? 2) : "") + " · 1 tick · $" + Number(item.stake || 0).toFixed(2);
+      meta.textContent = markets.join(", ") + " · " + (item.contractLabel || contractNames[item.contractType] || "Over 2") + (["DIGITOVER","DIGITUNDER","DIGITMATCH","DIGITDIFF"].includes(item.contractType) && item.strategyType !== "DIGITOVER" ? " · digit " + (item.barrier ?? 2) : "") + " · 1 tick · $" + Number(item.stake || 0).toFixed(2);
       details.append(title, meta);
       const actions = document.createElement("div");
       actions.style.cssText = "display:flex;gap:6px;flex-shrink:0";
@@ -2224,14 +2224,15 @@ footer{margin-left:0}
     });
   }
   const BUILDER_CONTRACTS = {
-    DIGITOVER: {label:"Over 2", rule:"All last {n} consecutive digits must each be 0, 1 or 2.", defaultBarrier:2, barrier:true},
-    CALL: {label:"Rise", rule:"EMA 20 must be above and rising with EMA 50, price must pull back to EMA 20, close bullish above EMA 20, and RSI must be above 50.", barrier:false},
-    PUT: {label:"Fall", rule:"EMA 20 must be below and falling with EMA 50, price must pull back to EMA 20, close bearish below EMA 20, and RSI must be below 50.", barrier:false},
-    DIGITEVEN: {label:"Even", rule:"The last {n} digits must all be odd before buying Even.", barrier:false},
-    DIGITODD: {label:"Odd", rule:"The last {n} digits must all be even before buying Odd.", barrier:false},
-    DIGITMATCH: {label:"Matches", rule:"The last {n} digits must all equal the selected prediction digit.", defaultBarrier:2, barrier:true},
-    DIGITDIFF: {label:"Differs", rule:"The last {n} digits must all differ from the selected prediction digit.", defaultBarrier:2, barrier:true},
-    DIGITUNDER: {label:"Under", rule:"The last {n} digits must all be below the selected barrier.", defaultBarrier:2, barrier:true}
+    DIGITOVER: {label:"Over 2", rule:"The last 3 consecutive digits must each be 0, 1 or 2.", defaultBarrier:2, barrier:false, fixedLookback:3, apiType:"DIGITOVER"},
+    OVER_CUSTOM: {label:"Over (custom barrier)", rule:"All last {n} digits must be greater than barrier {b}.", defaultBarrier:2, barrier:true, apiType:"DIGITOVER"},
+    CALL: {label:"Rise", rule:"EMA 20 must be above and rising with EMA 50, price must pull back to EMA 20, close bullish above EMA 20, and RSI must be above 50.", barrier:false, apiType:"CALL"},
+    PUT: {label:"Fall", rule:"EMA 20 must be below and falling with EMA 50, price must pull back to EMA 20, close bearish below EMA 20, and RSI must be below 50.", barrier:false, apiType:"PUT"},
+    DIGITEVEN: {label:"Even", rule:"The last {n} digits must all be odd before buying Even.", barrier:false, apiType:"DIGITEVEN"},
+    DIGITODD: {label:"Odd", rule:"The last {n} digits must all be even before buying Odd.", barrier:false, apiType:"DIGITODD"},
+    DIGITMATCH: {label:"Matches", rule:"The last {n} digits must all equal prediction digit {b}.", defaultBarrier:2, barrier:true, apiType:"DIGITMATCH"},
+    DIGITDIFF: {label:"Differs", rule:"The last {n} digits must all differ from prediction digit {b}.", defaultBarrier:2, barrier:true, apiType:"DIGITDIFF"},
+    DIGITUNDER: {label:"Under", rule:"All last {n} digits must be below barrier {b}.", defaultBarrier:2, barrier:true, apiType:"DIGITUNDER"}
   };
   function builderEntryText(type, lookback, barrier) {
     const config = BUILDER_CONTRACTS[type] || BUILDER_CONTRACTS.DIGITOVER;
@@ -2244,7 +2245,9 @@ footer{margin-left:0}
     barrierField.style.display = config.barrier ? "" : "none";
     if (config.defaultBarrier != null && !el("builderBarrier").dataset.userEdited) el("builderBarrier").value = String(config.defaultBarrier);
     el("builderContractHelp").textContent = config.label + " · contract duration is fixed at 1 tick.";
-    const lookback = Math.max(1, Math.min(10, Number(el("builderLookback").value) || 3));
+    const lookback = config.fixedLookback || Math.max(1, Math.min(10, Number(el("builderLookback").value) || 3));
+    el("builderLookback").disabled = Boolean(config.fixedLookback);
+    if (config.fixedLookback) el("builderLookback").value = String(config.fixedLookback);
     const barrier = Number(el("builderBarrier").value);
     el("builderEntrySummary").textContent = builderEntryText(type, lookback, Number.isInteger(barrier) ? barrier : 2);
     el("builderPreset").value = config.label + " · " + el("builderEntrySummary").textContent;
@@ -2256,7 +2259,8 @@ footer{margin-left:0}
     el("builderName").value = item.name || "";
     const markets = Array.isArray(item.markets) && item.markets.length ? item.markets : [item.market || "R_100"];
     populateBuilderMarkets(markets);
-    const type = BUILDER_CONTRACTS[item.contractType] ? item.contractType : "DIGITOVER";
+    const savedType = item.strategyType || item.contractType;
+    const type = BUILDER_CONTRACTS[savedType] ? savedType : "DIGITOVER";
     el("builderContractType").value = type;
     el("builderDuration").value = "1 tick";
     el("builderBarrier").value = String(item.barrier ?? BUILDER_CONTRACTS[type].defaultBarrier ?? 2);
@@ -2296,7 +2300,7 @@ footer{margin-left:0}
     const takeProfit = Number(el("builderTakeProfit").value);
     const stopLoss = Number(el("builderStopLoss").value);
     const lossWarning = Number(el("builderLossWarning").value);
-    const lookback = Number(el("builderLookback").value);
+    const lookback = config && config.fixedLookback ? config.fixedLookback : Number(el("builderLookback").value);
     const barrier = Number(el("builderBarrier").value);
     if (!name || !markets.length || !markets.every(m => /^[A-Z0-9_]+$/.test(m)) ||
         !config || !Number.isInteger(lookback) || lookback < 1 || lookback > 10 ||
@@ -2312,8 +2316,8 @@ footer{margin-left:0}
     if (contractType === "DIGITOVER") conditions.push("last3_each_lte_2");
     const item = {
       id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2),
-      name, markets, market: markets[0], contractType, contractLabel: config.label,
-      direction: contractType, barrier: config.barrier ? barrier : null,
+      name, markets, market: markets[0], strategyType: contractType, contractType: config.apiType || contractType, contractLabel: config.label,
+      direction: config.apiType || contractType, barrier: config.barrier ? barrier : (contractType === "DIGITOVER" ? 2 : null),
       lookback, entryRule: builderEntryText(contractType, lookback, barrier),
       duration: 1, durationUnit: "t", stake, takeProfit, stopLoss, lossWarning,
       riskMode: "warning_only", maxOpenContracts: 1,
