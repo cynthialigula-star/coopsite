@@ -39,7 +39,7 @@ h1{font-size:30px;margin:9px 0}
 .section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:13px}
 .section-head h2{font-size:18px;margin:0}
 .market-layout{display:grid;grid-template-columns:1fr 1.15fr;gap:14px}
-.market-list{max-height:470px;overflow:auto;margin-top:12px}
+.scanner-table{width:100%;border-collapse:collapse;font-size:12px}.scanner-table th,.scanner-table td{padding:10px 7px;text-align:left;border-bottom:1px solid var(--line)}.scanner-table th{color:var(--muted);font-weight:600}.scanner-up{color:var(--green)}.scanner-down{color:var(--red)}.market-list{max-height:470px;overflow:auto;margin-top:12px}
 .market-row{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;gap:10px;background:transparent;color:var(--text);border:0;border-bottom:1px solid var(--line);padding:13px 5px}
 .market-row.active{background:#1b2635;border-radius:7px;padding-left:10px}
 .market-row strong{font-size:13px}
@@ -262,6 +262,7 @@ footer{margin-left:0}
     <div class="notice">Analyzer uses live tick prices, not completed candle data. It can show EMA/RSI context, but it will not issue an entry signal until candle direction and pullback confirmation are implemented.</div>
   </section>
 
+  <section class="section" id="scanner"><div class="section-head"><h2>Synthetic Indices Scanner</h2><span class="small" id="scannerStatus">Waiting for markets</span></div><div class="card"><div class="small" style="margin-bottom:10px">LIVE TICK SCAN · EMA 20 / EMA 50 / RSI 14</div><div style="overflow-x:auto"><table class="scanner-table"><thead><tr><th>Market</th><th>Price</th><th>Trend</th><th>RSI</th><th>Signal</th></tr></thead><tbody id="scannerRows"><tr><td colspan="5" class="small">Connect to Deriv to begin scanning.</td></tr></tbody></table></div><div class="small" style="margin-top:10px">Watches up to 20 additional Synthetic Indices. Trend context only; no trades are placed because candle-close and pullback confirmation are not yet available.</div></div></section>
   <section class="section" id="tools">
     <div class="section-head"><h2>Trading Workspace</h2><span class="small">Modules in development</span></div>
     <div class="grid">
@@ -298,6 +299,9 @@ footer{margin-left:0}
     tickSubscription: null,
     tickSubscriptionSymbol: null,
     analyzerPrices: [],
+    scannerSubscriptions: new Map(),
+    scannerSymbols: new Set(),
+    scannerData: new Map(),
     analyzerSymbol: null,
     accountWs: null,
     accountConnections: new Map(),
@@ -592,6 +596,7 @@ footer{margin-left:0}
 
       if (state.markets.length > 0) {
         selectMarket(state.markets[0].underlying_symbol);
+        startScanner();
       } else {
         showError("Deriv returned no active Synthetic Indices.");
       }
@@ -605,6 +610,8 @@ footer{margin-left:0}
       if (subscribedSymbol === state.selected) {
         state.tickSubscription = data.subscription.id;
         state.tickSubscriptionSymbol = subscribedSymbol;
+      } else if (state.scannerSymbols.has(subscribedSymbol)) {
+        state.scannerSubscriptions.set(subscribedSymbol, data.subscription.id);
       } else {
         try { send({ forget: data.subscription.id, req_id: ++state.requestId }); } catch {}
       }
@@ -617,7 +624,7 @@ footer{margin-left:0}
 
       const symbol = tick.underlying_symbol || tick.symbol ||
         (data.echo_req && data.echo_req.ticks);
-      if (symbol && symbol !== state.selected) return;
+      if (symbol && symbol !== state.selected) { if (state.scannerSymbols.has(symbol)) updateScanner(symbol, quote); return; }
       if (!symbol && state.tickSubscriptionSymbol !== state.selected) return;
 
       const digits = state.markets.find(m => m.underlying_symbol === state.selected);
@@ -632,6 +639,36 @@ footer{margin-left:0}
 
       addTick(quote, tick.epoch);
     }
+  }
+
+  function startScanner() {
+    if (!state.ws || state.ws.readyState !== WebSocket.OPEN || !state.markets.length) return;
+    for (const id of state.scannerSubscriptions.values()) { try { send({forget:id,req_id:++state.requestId}); } catch {} }
+    state.scannerSubscriptions.clear(); state.scannerSymbols.clear(); state.scannerData.clear();
+    const list=state.markets.filter(m=>m.underlying_symbol!==state.selected).slice(0,20);
+    el("scannerRows").replaceChildren();
+    list.forEach(m=>{
+      const symbol=m.underlying_symbol; state.scannerSymbols.add(symbol); state.scannerData.set(symbol,[]);
+      const tr=document.createElement("tr"); tr.id="scan-"+symbol.replace(/[^a-zA-Z0-9_-]/g,"_");
+      tr.innerHTML="<td></td><td>—</td><td>Collecting</td><td>—</td><td>WAIT</td>";
+      tr.cells[0].textContent=m.underlying_symbol_name||symbol; el("scannerRows").appendChild(tr);
+      try{send({ticks:symbol,subscribe:1,req_id:++state.requestId});}catch(e){el("scannerStatus").textContent=e.message;}
+    });
+    el("scannerStatus").textContent="Watching "+list.length+" markets";
+    if(!list.length)el("scannerRows").innerHTML='<tr><td colspan="5">No additional markets available.</td></tr>';
+  }
+  function updateScanner(symbol,quote) {
+    const prices=state.scannerData.get(symbol); if(!prices)return;
+    prices.push(quote); if(prices.length>100)prices.shift();
+    const tr=el("scan-"+symbol.replace(/[^a-zA-Z0-9_-]/g,"_")); if(!tr)return;
+    const a=calculateEMA(prices,20),b=calculateEMA(prices,50),r=calculateRSI(prices,14);
+    tr.cells[1].textContent=String(quote);
+    if(a===null||b===null||r===null){tr.cells[2].textContent=prices.length+"/50 ticks";return;}
+    tr.cells[2].textContent=a>b?"Bullish":a<b?"Bearish":"Flat";
+    tr.cells[2].className=a>b?"scanner-up":a<b?"scanner-down":"";
+    tr.cells[3].textContent=r.toFixed(1);
+    tr.cells[4].textContent=a>b&&r>50?"WATCH RISE":a<b&&r<50?"WATCH FALL":"WAIT";
+    tr.cells[4].className=tr.cells[4].textContent==="WATCH RISE"?"scanner-up":tr.cells[4].textContent==="WATCH FALL"?"scanner-down":"";
   }
 
   function renderMarkets() {
