@@ -890,15 +890,22 @@ footer{margin-left:0}
     const market = state.markets.find(m => m.underlying_symbol === symbol);
     if (!market) return;
 
-    if (state.tickSubscription && state.ws && state.ws.readyState === WebSocket.OPEN) {
+    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
       try {
-        send({ forget: state.tickSubscription, req_id: ++state.requestId });
+        if (state.tickSubscription) {
+          send({ forget: state.tickSubscription, req_id: ++state.requestId });
+        }
+        if (state.candleSubscription) {
+          send({ forget: state.candleSubscription, req_id: ++state.requestId });
+        }
       } catch (error) {
-        showError(error.message);
+        showError("Could not cleanly replace the previous market subscriptions: " + error.message);
       }
     }
     state.tickSubscription = null;
     state.tickSubscriptionSymbol = null;
+    state.candleSubscription = null;
+    state.candleRequestId = null;
     state.tickRequestSymbols.clear();
     state.selected = symbol;
     state.analyzerSymbol = symbol;
