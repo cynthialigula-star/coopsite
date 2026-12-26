@@ -817,10 +817,7 @@ footer{margin-left:0}
       const name = document.createElement("strong");
       name.textContent = market.underlying_symbol_name || market.underlying_symbol;
       const symbol = document.createElement("small");
-      const availability = market.is_trading_suspended === 1 ? " · Trading suspended" :
-        market.exchange_is_open === 0 ? " · Market closed" :
-        market.exchange_is_open === 1 ? " · Open" : "";
-      symbol.textContent = market.underlying_symbol + availability;
+      symbol.textContent = market.underlying_symbol + " · Select to verify live feed";
       left.append(name, symbol);
 
       const right = document.createElement("span");
@@ -883,11 +880,8 @@ footer{margin-left:0}
     el("selectedMarketName").textContent = market.underlying_symbol_name || symbol;
     el("detailName").textContent = market.underlying_symbol_name || symbol;
     el("livePrice").textContent = "Waiting for tick...";
-    const selectedAvailability = market.is_trading_suspended === 1 ? "Trading suspended by Deriv" :
-      market.exchange_is_open === 0 ? "Deriv reports this market is closed" :
-      market.exchange_is_open === 1 ? "Market reported open by Deriv · subscribing..." :
-      "Market status not supplied · subscribing...";
-    el("priceTime").textContent = selectedAvailability;
+    el("priceTime").textContent =
+      "Checking live feed with Deriv. Waiting for the first tick or an explicit feed error...";
     el("tickLog").replaceChildren();
     showError("");
     renderMarkets();
