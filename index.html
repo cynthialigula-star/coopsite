@@ -2344,8 +2344,6 @@ footer{margin-left:0}
   renderBuilderStrategies();
 
   el("resetBuilderStrategy").addEventListener("click", resetBuilderForm);
-  populateBuilderMarkets([state.selected || "R_100"]);
-  renderBuilderStrategies();
 
   el("startPaperMonitor").addEventListener("click", () => {
     state.paperMonitorActive = true;
