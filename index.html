@@ -613,8 +613,21 @@ footer{margin-left:0}
         state.durationRules = [];
         refreshDurationAvailability();
         el("quoteDetails").textContent = "Deriv could not load contract availability: " + message;
+      } else if (data.req_id === state.candleRequestId) {
+        el("candleTrendValue").textContent = "Unavailable";
+        el("candleTrendState").textContent = "Candle history unavailable for " + state.selected + ". Live tick analysis remains active.";
+        el("analyzerStatus").textContent = "Live tick analysis · candle history unavailable";
       } else {
-        showError(message);
+        // Ancillary API errors must not label a market closed when its live
+        // tick stream is already running.
+        if (/market.*closed|closed.*market/i.test(message) &&
+            el("livePrice").textContent !== "—" &&
+            el("livePrice").textContent !== "Waiting for tick..." &&
+            el("livePrice").textContent !== "No live price") {
+          el("scannerStatus").textContent = "A non-price request was rejected: " + message;
+        } else {
+          showError(message);
+        }
       }
       return;
     }
@@ -740,7 +753,10 @@ footer{margin-left:0}
         : 4;
 
       el("livePrice").textContent = quote.toFixed(precision);
-      el("priceTime").textContent = "Last tick: " +
+      if (state.scannerSymbols.has(state.selected)) updateScanner(state.selected, quote);
+      // A confirmed live tick proves this selected market is currently streaming.
+      showError("");
+      el("priceTime").textContent = "Last tick: "
         (tick.epoch ? new Date(Number(tick.epoch) * 1000).toLocaleTimeString() : new Date().toLocaleTimeString());
 
       addTick(quote, tick.epoch);
@@ -754,7 +770,7 @@ footer{margin-left:0}
     // Keep collected tick history across a WebSocket reconnect so the scanner
     // does not restart its 55-tick warm-up after a brief connection drop.
     const list=state.markets
-      .filter(m=>m.underlying_symbol!==state.selected)
+      .slice()
       .sort((a,b)=>{
         const an=String(a.underlying_symbol_name||a.underlying_symbol);
         const bn=String(b.underlying_symbol_name||b.underlying_symbol);
@@ -762,6 +778,7 @@ footer{margin-left:0}
         if(av!==bv) return av?-1:1;
         return an.localeCompare(bn);
       })
+      .sort((a,b)=>a.underlying_symbol===state.selected?-1:b.underlying_symbol===state.selected?1:0)
       .slice(0,20);
     el("scannerRows").replaceChildren();
     list.forEach(m=>{
@@ -1496,6 +1513,8 @@ footer{margin-left:0}
             el("livePrice").textContent = fallbackQuote.toFixed(fallbackPrecision);
             el("priceTime").textContent = "Live price via authenticated Deriv account feed · " +
               (message.tick.epoch ? new Date(Number(message.tick.epoch) * 1000).toLocaleTimeString() : new Date().toLocaleTimeString());
+            if (state.scannerSymbols.has(state.accountTickSymbol)) updateScanner(state.accountTickSymbol, fallbackQuote);
+            showError("");
             addTick(fallbackQuote, message.tick.epoch);
             if (message.subscription && message.subscription.id) state.accountTickSubscription = message.subscription.id;
           }
