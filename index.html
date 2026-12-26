@@ -412,8 +412,7 @@ footer{margin-left:0}
       if (el("stopLossInput")) el("stopLossInput").value = state.dailyLossLimit.toFixed(2);
       if (el("targetProfitInput")) el("targetProfitInput").value = state.targetProfit.toFixed(2);
       renderRiskSummary();
-      if (state.riskStats.dailyProfit >= state.targetProfit ||
-          state.riskStats.consecutiveLosses >= state.consecutiveLossLimit) state.riskStats.locked = true;
+      if (state.riskStats.consecutiveLosses >= state.consecutiveLossLimit) state.riskStats.locked = true;
       localStorage.setItem(key, JSON.stringify(state.riskStats));
     } catch {
       state.riskStats = { day, dailyProfit: 0, consecutiveLosses: 0, dailyLossLimit: 2, targetProfit: 2, locked: false };
@@ -429,7 +428,7 @@ footer{margin-left:0}
     try {
       localStorage.setItem("coopsite-risk-" + String(accountId || "demo"), JSON.stringify(state.riskStats));
     } catch {
-      state.riskStats.locked = true;
+      // Storage failure must not create a phantom trading lock.
     }
   }
 
@@ -439,11 +438,6 @@ footer{margin-left:0}
     // Do not trust an old persisted generic lock: daily stop-loss is warning-only.
     // Recalculate hard blocks from the current target-profit and losing-streak rules.
     state.riskStats.locked = false;
-    if (state.riskStats.dailyProfit >= state.targetProfit) {
-      state.riskStats.locked = true;
-      saveRiskStats(accountId);
-      return "Target profit reached ($" + state.targetProfit.toFixed(2) + "). Trading is locked until the next day.";
-    }
     if (state.riskStats.consecutiveLosses >= state.consecutiveLossLimit) {
       state.riskStats.locked = true;
       saveRiskStats(accountId);
@@ -464,8 +458,9 @@ footer{margin-left:0}
     node.textContent = "Today: " + (pnl >= 0 ? "+" : "") + "$" + pnl.toFixed(2) +
       " · Losing streak: " + stats.consecutiveLosses + "/3 · Stop loss: $" +
       Number(state.dailyLossLimit).toFixed(2) + " · Target: $" + Number(state.targetProfit).toFixed(2) +
-      (stats.locked ? " · LOCKED until tomorrow" :
-        pnl <= -Number(state.dailyLossLimit) ? " · DAILY STOP-LOSS HIT — manual trading still available" : "");
+      (stats.locked ? " · 3-LOSS SAFETY LOCK — until tomorrow" :
+        pnl <= -Number(state.dailyLossLimit) ? " · STOP-LOSS THRESHOLD HIT — adjust it or continue manually" :
+        pnl >= Number(state.targetProfit) ? " · TARGET REACHED — adjust target or continue manually" : "");
   }
 
   function setRiskLimits() {
@@ -482,7 +477,8 @@ footer{margin-left:0}
     if (state.riskStats) {
       state.riskStats.dailyLossLimit = state.dailyLossLimit;
       state.riskStats.targetProfit = state.targetProfit;
-      if (state.riskStats.dailyProfit >= state.targetProfit) state.riskStats.locked = true;
+      // Stop-loss and target-profit are adjustable thresholds, not permanent locks.
+      state.riskStats.locked = state.riskStats.consecutiveLosses >= state.consecutiveLossLimit;
       saveRiskStats(el("accountSelect").value);
     } else renderRiskSummary();
     updateTicketReady();
@@ -498,7 +494,7 @@ footer{margin-left:0}
     stats.dailyProfit = Math.round((stats.dailyProfit + profit) * 100) / 100;
     if (profit < 0) stats.consecutiveLosses += 1;
     else if (profit > 0) stats.consecutiveLosses = 0;
-    if (stats.dailyProfit >= state.targetProfit || stats.consecutiveLosses >= state.consecutiveLossLimit) {
+    if (stats.consecutiveLosses >= state.consecutiveLossLimit) {
       stats.locked = true;
     }
     saveRiskStats(accountId);
