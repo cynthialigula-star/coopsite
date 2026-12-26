@@ -1382,7 +1382,7 @@ footer{margin-left:0}
       el("balanceConnectBtn").disabled = !["demo", "real"].includes(String(selected.account_type).toLowerCase());
       status.textContent = usable.length + " account(s) retrieved securely from Deriv.";
       showSelectedAccount();
-      select.onchange = showSelectedAccount;
+      select.onchange = () => { showSelectedAccount(); if (String(select.selectedOptions[0]?.textContent || "").toLowerCase().startsWith("demo")) loadTradeJournal(select.value); };
       const real = usable.find(account => String(account.account_type).toLowerCase() === "real");
       if (demo) connectDemoBalance(demo.account_id);
       if (real) connectDemoBalance(real.account_id);
@@ -1569,6 +1569,23 @@ footer{margin-left:0}
           const portfolioIds = contracts.map(item => Number(item.contract_id))
             .filter(id => Number.isSafeInteger(id) && id > 0);
           portfolioIds.forEach(id => state.contractOwners.set(id, accountId));
+          let recoveredJournalEntry = false;
+          contracts.forEach(item => {
+            const contractId = Number(item.contract_id);
+            if (!Number.isSafeInteger(contractId) || state.journalEntries.some(x => Number(x.contractId) === contractId)) return;
+            state.journalEntries.unshift({
+              contractId, time: Number(item.date_start || item.purchase_time || 0) * 1000 || Date.now(),
+              market: item.underlying || "Recovered position",
+              direction: item.contract_type || "Unknown",
+              stake: Number(item.buy_price || item.buy_price_display_value || 0),
+              currency: item.currency || "USD",
+              entryPrice: item.entry_tick != null ? String(item.entry_tick) : null,
+              exitPrice: null, profit: null, status: "PENDING"
+            });
+            recoveredJournalEntry = true;
+          });
+          if (recoveredJournalEntry) saveTradeJournal(accountId);
+          else renderTradeJournal(accountId);
           if (state.activeContractId || state.buyRequestId) {
             portfolioIds.forEach(id => state.openContractIds.add(id));
           } else {
