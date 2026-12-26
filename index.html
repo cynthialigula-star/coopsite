@@ -306,6 +306,8 @@ footer{margin-left:0}
     selected: null,
     tickSubscription: null,
     tickSubscriptionSymbol: null,
+    tickRequestSymbols: new Map(),
+    tickSubscriptionSymbols: new Map(),
     analyzerPrices: [],
     candleHistory: [],
     candleSubscription: null,
@@ -495,6 +497,9 @@ footer{margin-left:0}
     state.markets = [];
     state.selected = null;
     state.tickSubscription = null;
+    state.tickSubscriptionSymbol = null;
+    state.tickRequestSymbols.clear();
+    state.tickSubscriptionSymbols.clear();
     renderMarkets();
     el("livePrice").textContent = "—";
     el("detailName").textContent = "No market selected";
@@ -663,17 +668,22 @@ footer{margin-left:0}
     }
 
     if (data.msg_type === "tick" && data.subscription && data.subscription.id) {
-      const subscribedSymbol = data.echo_req && data.echo_req.ticks
-        ? data.echo_req.ticks
-        : (data.tick && (data.tick.underlying_symbol || data.tick.symbol));
-      if (subscribedSymbol === state.selected) {
-        state.tickSubscription = data.subscription.id;
-        state.tickSubscriptionSymbol = subscribedSymbol;
-      } else if (state.scannerSymbols.has(subscribedSymbol)) {
-        state.scannerSubscriptions.set(subscribedSymbol, data.subscription.id);
-      } else {
-        try { send({ forget: data.subscription.id, req_id: ++state.requestId }); } catch {}
+      const requestSymbol = state.tickRequestSymbols.get(data.req_id);
+      const subscribedSymbol = (data.echo_req && data.echo_req.ticks) ||
+        (data.tick && (data.tick.underlying_symbol || data.tick.symbol)) ||
+        requestSymbol;
+      if (subscribedSymbol) {
+        state.tickSubscriptionSymbols.set(data.subscription.id, subscribedSymbol);
+        if (subscribedSymbol === state.selected) {
+          state.tickSubscription = data.subscription.id;
+          state.tickSubscriptionSymbol = subscribedSymbol;
+        } else if (state.scannerSymbols.has(subscribedSymbol)) {
+          state.scannerSubscriptions.set(subscribedSymbol, data.subscription.id);
+        } else {
+          try { send({ forget: data.subscription.id, req_id: ++state.requestId }); } catch {}
+        }
       }
+      if (data.req_id != null) state.tickRequestSymbols.delete(data.req_id);
     }
 
     if (data.msg_type === "tick" && data.tick) {
@@ -682,7 +692,8 @@ footer{margin-left:0}
       if (!Number.isFinite(quote)) return;
 
       const symbol = tick.underlying_symbol || tick.symbol ||
-        (data.echo_req && data.echo_req.ticks);
+        (data.echo_req && data.echo_req.ticks) ||
+        (data.subscription && state.tickSubscriptionSymbols.get(data.subscription.id));
       if (symbol && symbol !== state.selected) { if (state.scannerSymbols.has(symbol)) updateScanner(symbol, quote); return; }
       if (!symbol && state.tickSubscriptionSymbol !== state.selected) return;
 
@@ -812,6 +823,7 @@ footer{margin-left:0}
     }
     state.tickSubscription = null;
     state.tickSubscriptionSymbol = null;
+    state.tickRequestSymbols.clear();
     state.selected = symbol;
     state.analyzerSymbol = symbol;
     state.analyzerPrices = [];
@@ -857,10 +869,12 @@ footer{margin-left:0}
 
     if (state.ws && state.ws.readyState === WebSocket.OPEN) {
       try {
+        const tickReqId = ++state.requestId;
+        state.tickRequestSymbols.set(tickReqId, symbol);
         send({
           ticks: symbol,
           subscribe: 1,
-          req_id: ++state.requestId
+          req_id: tickReqId
         });
         state.contractsForRequestId = ++state.requestId;
         send({ contracts_for: symbol, req_id: state.contractsForRequestId });
