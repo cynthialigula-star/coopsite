@@ -1146,6 +1146,15 @@ footer{margin-left:0}
     const bearishPullback=last.high>=ema20-atr*.15 && last.close<ema20 && last.close<last.open && last.close<prior.low;
     const longReady=rising && bullishPullback && rsi>50 && rsi<70 && last.close<resistance;
     const shortReady=falling && bearishPullback && rsi<50 && rsi>30 && last.close>support;
+    const missingChecks=[];
+    if (!rising && !falling) missingChecks.push("EMA trend");
+    if (rising && !bullishPullback) missingChecks.push("rise pullback + bullish close above prior high");
+    if (falling && !bearishPullback) missingChecks.push("fall pullback + bearish close below prior low");
+    if (rising && !(rsi>50 && rsi<70)) missingChecks.push("rise RSI range (50-70)");
+    if (falling && !(rsi<50 && rsi>30)) missingChecks.push("fall RSI range (30-50)");
+    if (rising && !(last.close<resistance)) missingChecks.push("room below resistance");
+    if (falling && !(last.close>support)) missingChecks.push("room above support");
+    const rejectionText=missingChecks.length ? "Missing: "+missingChecks.join("; ")+".":"All checks aligned.";
     el("candleTrendValue").textContent=rising?"BULLISH":falling?"BEARISH":"MIXED";
     el("candleTrendState").textContent="EMA20 "+ema20.toFixed(4)+" · EMA50 "+ema50.toFixed(4)+" · "+candles.length+" closed candles";
     el("candleMomentumValue").textContent="RSI "+rsi.toFixed(1);
@@ -1154,7 +1163,7 @@ footer{margin-left:0}
     el("candleLevelsState").textContent="Recent 20-candle range · reference levels, not guaranteed barriers";
     el("candleSetupValue").textContent=longReady?"WATCH RISE":shortReady?"WATCH FALL":"WAIT";
     el("candleSetupState").textContent=longReady?"Trend, pullback, bullish close and RSI align. Verify market conditions before any trade.":shortReady?"Trend, pullback, bearish close and RSI align. Verify market conditions before any trade.":"No complete setup: wait for trend + pullback + confirming close + momentum.";
-    el("paperCandleCheck").textContent = longReady ? "CONFIRMED RISE" : shortReady ? "CONFIRMED FALL" : "Not confirmed · waiting for pullback and candle close";
+    el("paperCandleCheck").textContent = longReady ? "CONFIRMED RISE" : shortReady ? "CONFIRMED FALL" : rejectionText;
     if (state.paperMonitorActive) {
       const setup = longReady ? "RISE" : shortReady ? "FALL" : "";
       const signalKey = state.selected + ":" + last.epoch + ":" + setup;
@@ -1175,7 +1184,7 @@ footer{margin-left:0}
         el("paperMonitorDetail").textContent = "Latest completed-candle setup: " + setup + " on " + state.selected + ". No trade was placed.";
       } else if (!setup) {
         el("paperMonitorStatus").textContent = "Monitoring · waiting";
-        el("paperMonitorDetail").textContent = "No qualifying completed-candle setup on " + state.selected + ".";
+        el("paperMonitorDetail").textContent = "No qualifying setup on " + state.selected + ". " + rejectionText;
       }
     }
     el("analyzerStatus").textContent=candles.length+" completed 1-minute candles + live ticks · "+state.selected;
