@@ -355,16 +355,17 @@ footer{margin-left:0}
         <h3 style="margin:9px 0 4px">Build a strategy</h3>
         <p class="sub">Configure a strategy and save it to this device. Saving does not start a bot or send an order.</p>
         <div class="builder-fields">
-          <div class="builder-field"><label class="small" for="builderName">STRATEGY NAME</label><input id="builderName" maxlength="48" value="Cooper EMA Pullback"></div>
+          <div class="builder-field"><label class="small" for="builderName">STRATEGY NAME</label><input id="builderName" maxlength="48" value="Cooper Over 2"></div>
           <div class="builder-field"><label class="small" for="builderMarkets">MARKETS (SELECT ONE OR MORE)</label><select id="builderMarkets" multiple size="6" aria-describedby="builderMarketHelp"></select><div class="small" id="builderMarketHelp">Connect to Deriv to load available Synthetic Indices. Select several with your device's multi-select controls.</div></div>
           <div class="builder-field"><label class="small" for="builderDirection">CONTRACT TYPE</label><input id="builderDirection" value="Over 2" readonly><div class="small">Digit Over contract · barrier 2</div></div>
           <div class="builder-field"><label class="small" for="builderDuration">DIGIT CHECK WINDOW</label><select id="builderDuration"><option value="1">Live last 3 ticks</option></select></div>
-          <div class="builder-field"><label class="small" for="builderStake">STAKE PER TRADE (USD)</label><input id="builderStake" type="number" min="0.35" step="any" value="0.50"></div>
+          <div class="builder-field"><label class="small" for="builderStake">STAKE PER TRADE (USD)</label><input id="builderStake" type="number" min="0.01" step="any" value="0.50"></div>
           <div class="builder-field"><label class="small" for="builderTakeProfit">DAILY TAKE PROFIT (USD)</label><input id="builderTakeProfit" type="number" min="0.01" step="any" value="5.00"></div>
           <div class="builder-field"><label class="small" for="builderStopLoss">DAILY STOP LOSS (USD)</label><input id="builderStopLoss" type="number" min="0.01" step="any" value="5.00"></div>
           <div class="builder-field"><label class="small" for="builderLossWarning">CONSECUTIVE-LOSS WARNING</label><input id="builderLossWarning" type="number" min="1" max="20" step="1" value="3"></div>
           <div class="builder-field"><label class="small" for="builderPreset">STRATEGY</label><input id="builderPreset" value="Three digits ≤ 2 → Over 2" readonly></div>
         </div>
+        <div class="small" style="margin-top:10px">Daily TP/SL and the loss count are warning thresholds, not automatic locks. One open contract at a time remains enabled as a duplicate-order safety check.</div>
         <div class="small" style="margin-top:17px">ENTRY CONDITION · FIXED RULE</div>
         <div class="builder-rules" id="builderRules">
           <label class="builder-rule"><input type="checkbox" value="last3_each_lte_2" checked disabled> All last 3 consecutive digits must each be 0, 1 or 2</label>
@@ -2253,11 +2254,11 @@ footer{margin-left:0}
     const stopLoss = Number(el("builderStopLoss").value);
     const lossWarning = Number(el("builderLossWarning").value);
     if (!name || !markets.length || !markets.every(m => /^[A-Z0-9_]+$/.test(m)) ||
-        !Number.isFinite(stake) || stake < 0.35 ||
+        !Number.isFinite(stake) || stake < 0.01 ||
         !Number.isFinite(takeProfit) || takeProfit <= 0 ||
         !Number.isFinite(stopLoss) || stopLoss <= 0 ||
         !Number.isInteger(lossWarning) || lossWarning < 1 || lossWarning > 20) {
-      el("builderMessage").textContent = "Choose at least one market. Enter a stake of at least $0.35, positive daily profit/loss limits, and a warning level from 1 to 20.";
+      el("builderMessage").textContent = "Choose at least one market. Enter a positive stake, positive daily profit/loss limits, and a warning level from 1 to 20.";
       return;
     }
     const conditions = ["last3_each_lte_2", "no_duplicate"];
