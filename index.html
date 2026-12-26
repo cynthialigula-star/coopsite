@@ -270,6 +270,21 @@ footer{margin-left:0}
     <div class="notice">Tick indicators and 1-minute completed-candle analysis are separate. A setup requires trend alignment, a pullback to EMA20, a confirming candle close and momentum confirmation. Signals are educational filters, not guarantees of profit.</div>
   </section>
 
+  <section class="section" id="automation">
+    <div class="section-head"><h2>Automation Monitor</h2><span class="small" id="automationMode">OFF · PAPER MODE</span></div>
+    <div class="card">
+      <div class="sub">First stage: observe completed 1-minute setups without placing orders. This checks signal timing and duplicate prevention before any demo auto-execution is considered.</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn primary" id="startPaperMonitor" type="button">Start paper monitor</button>
+        <button class="btn" id="stopPaperMonitor" type="button" disabled>Stop monitor</button>
+      </div>
+      <div class="metric" id="paperMonitorStatus" style="font-size:18px;margin-top:14px">Monitor stopped</div>
+      <div class="small" id="paperMonitorDetail">No orders will be placed. Select a market and allow candle history to load.</div>
+      <div class="tick-log" id="paperSignalLog" aria-live="polite"><div class="small">Paper signals will appear here.</div></div>
+      <div class="notice">PAPER MODE ONLY · No Deriv purchase requests are sent from this monitor. Signals are not proof of profitability.</div>
+    </div>
+  </section>
+
   <section class="section" id="scanner"><div class="section-head"><h2>Synthetic Indices Scanner</h2><span class="small" id="scannerStatus">Waiting for markets</span></div><div class="card"><div class="small" style="margin-bottom:10px">LIVE TICK SCAN · EMA 20 / EMA 50 / RSI 14 / MACD / BOLLINGER</div><div style="overflow-x:auto"><table class="scanner-table"><thead><tr><th>Market</th><th>Price</th><th>Trend</th><th>RSI</th><th>Signal</th></tr></thead><tbody id="scannerRows"><tr><td colspan="5" class="small">Connect to Deriv to begin scanning.</td></tr></tbody></table></div><div class="small" style="margin-top:10px">Prioritizes Volatility indices among up to 20 additional Synthetic Indices. Signals require 55 ticks and indicator alignment; they are analysis alerts, not trade instructions or guarantees.</div></div></section>
   <section class="section" id="tools">
     <div class="section-head"><h2>Trading Workspace</h2><span class="small">Modules in development</span></div>
@@ -343,6 +358,9 @@ footer{margin-left:0}
     riskStats: null,
     contractOwners: new Map(),
     settledContractIds: new Set(),
+    paperMonitorActive: false,
+    lastPaperSignalKey: null,
+    paperSignalCount: 0,
     accountConnectionAttempt: 0,
     accountAttempts: new Map(),
     accountReconnectTimers: new Map(),
@@ -1131,6 +1149,29 @@ footer{margin-left:0}
     el("candleLevelsState").textContent="Recent 20-candle range · reference levels, not guaranteed barriers";
     el("candleSetupValue").textContent=longReady?"WATCH RISE":shortReady?"WATCH FALL":"WAIT";
     el("candleSetupState").textContent=longReady?"Trend, pullback, bullish close and RSI align. Verify market conditions before any trade.":shortReady?"Trend, pullback, bearish close and RSI align. Verify market conditions before any trade.":"No complete setup: wait for trend + pullback + confirming close + momentum.";
+    if (state.paperMonitorActive) {
+      const setup = longReady ? "RISE" : shortReady ? "FALL" : "";
+      const signalKey = state.selected + ":" + last.epoch + ":" + setup;
+      if (setup && signalKey !== state.lastPaperSignalKey) {
+        state.lastPaperSignalKey = signalKey;
+        state.paperSignalCount += 1;
+        const entry = document.createElement("div");
+        entry.className = "tick";
+        const label = document.createElement("span");
+        label.textContent = new Date(last.epoch * 1000).toLocaleString() + " · " + state.selected;
+        const signal = document.createElement("strong");
+        signal.className = setup === "RISE" ? "scanner-up" : "scanner-down";
+        signal.textContent = "PAPER " + setup;
+        entry.append(label, signal);
+        el("paperSignalLog").prepend(entry);
+        while (el("paperSignalLog").children.length > 30) el("paperSignalLog").lastElementChild.remove();
+        el("paperMonitorStatus").textContent = "Monitoring · " + state.paperSignalCount + " signal(s)";
+        el("paperMonitorDetail").textContent = "Latest completed-candle setup: " + setup + " on " + state.selected + ". No trade was placed.";
+      } else if (!setup) {
+        el("paperMonitorStatus").textContent = "Monitoring · waiting";
+        el("paperMonitorDetail").textContent = "No qualifying completed-candle setup on " + state.selected + ".";
+      }
+    }
     el("analyzerStatus").textContent=candles.length+" completed 1-minute candles + live ticks · "+state.selected;
   }
 
@@ -1814,6 +1855,24 @@ footer{margin-left:0}
     }
   }
 
+  el("startPaperMonitor").addEventListener("click", () => {
+    state.paperMonitorActive = true;
+    state.lastPaperSignalKey = null;
+    el("automationMode").textContent = "ON · PAPER MODE";
+    el("paperMonitorStatus").textContent = "Monitoring · waiting";
+    el("paperMonitorDetail").textContent = "Watching completed 1-minute candle setups. No orders will be placed.";
+    el("startPaperMonitor").disabled = true;
+    el("stopPaperMonitor").disabled = false;
+    updateCandleAnalyzer();
+  });
+  el("stopPaperMonitor").addEventListener("click", () => {
+    state.paperMonitorActive = false;
+    el("automationMode").textContent = "OFF · PAPER MODE";
+    el("paperMonitorStatus").textContent = "Monitor stopped";
+    el("paperMonitorDetail").textContent = "Monitoring stopped. No orders were placed.";
+    el("startPaperMonitor").disabled = false;
+    el("stopPaperMonitor").disabled = true;
+  });
   el("loadAccountsBtn").addEventListener("click", loadDerivAccounts);
   el("balanceConnectBtn").addEventListener("click", connectDemoBalance);
   el("stopLossInput").addEventListener("change", setRiskLimits);
