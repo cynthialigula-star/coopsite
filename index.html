@@ -1167,8 +1167,16 @@ footer{margin-left:0}
     const emaBearSlope=ema20<ema20ThreeBack && ema50<ema50ThreeBack;
     const rising=emaBullAligned && emaBullSlope;
     const falling=emaBearAligned && emaBearSlope;
-    const bullishPullback=last.low<=ema20+atr*.15 && last.close>ema20 && last.close>last.open && last.close>prior.high;
-    const bearishPullback=last.high>=ema20-atr*.15 && last.close<ema20 && last.close<last.open && last.close<prior.low;
+    const bullTouchedEma=last.low<=ema20+atr*.15;
+    const bullClosedAboveEma=last.close>ema20;
+    const bullCandle=last.close>last.open;
+    const bullBreakout=last.close>prior.high;
+    const bearTouchedEma=last.high>=ema20-atr*.15;
+    const bearClosedBelowEma=last.close<ema20;
+    const bearCandle=last.close<last.open;
+    const bearBreakdown=last.close<prior.low;
+    const bullishPullback=bullTouchedEma && bullClosedAboveEma && bullCandle && bullBreakout;
+    const bearishPullback=bearTouchedEma && bearClosedBelowEma && bearCandle && bearBreakdown;
     const longReady=rising && bullishPullback && rsi>50 && rsi<70 && last.close<resistance;
     const shortReady=falling && bearishPullback && rsi<50 && rsi>30 && last.close>support;
     const missingChecks=[];
@@ -1177,8 +1185,18 @@ footer{margin-left:0}
       else if (emaBullAligned && !emaBullSlope) missingChecks.push("bullish EMA slopes not confirmed over 3 candles");
       else if (emaBearAligned && !emaBearSlope) missingChecks.push("bearish EMA slopes not confirmed over 3 candles");
     }
-    if (rising && !bullishPullback) missingChecks.push("rise pullback + bullish close above prior high");
-    if (falling && !bearishPullback) missingChecks.push("fall pullback + bearish close below prior low");
+    if (rising && !bullishPullback) {
+      if (!bullTouchedEma) missingChecks.push("rise: price has not pulled back to EMA20");
+      if (!bullClosedAboveEma) missingChecks.push("rise: close is not above EMA20");
+      if (!bullCandle) missingChecks.push("rise: candle is not bullish");
+      if (!bullBreakout) missingChecks.push("rise: close is not above previous high");
+    }
+    if (falling && !bearishPullback) {
+      if (!bearTouchedEma) missingChecks.push("fall: price has not pulled back to EMA20");
+      if (!bearClosedBelowEma) missingChecks.push("fall: close is not below EMA20");
+      if (!bearCandle) missingChecks.push("fall: candle is not bearish");
+      if (!bearBreakdown) missingChecks.push("fall: close is not below previous low");
+    }
     if (rising && !(rsi>50 && rsi<70)) missingChecks.push("rise RSI range (50-70)");
     if (falling && !(rsi<50 && rsi>30)) missingChecks.push("fall RSI range (30-50)");
     if (rising && !(last.close<resistance)) missingChecks.push("room below resistance");
