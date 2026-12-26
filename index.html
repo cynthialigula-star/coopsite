@@ -703,7 +703,9 @@ footer{margin-left:0}
   function startScanner() {
     if (!state.ws || state.ws.readyState !== WebSocket.OPEN || !state.markets.length) return;
     for (const id of state.scannerSubscriptions.values()) { try { send({forget:id,req_id:++state.requestId}); } catch {} }
-    state.scannerSubscriptions.clear(); state.scannerSymbols.clear(); state.scannerData.clear();
+    state.scannerSubscriptions.clear(); state.scannerSymbols.clear();
+    // Keep collected tick history across a WebSocket reconnect so the scanner
+    // does not restart its 55-tick warm-up after a brief connection drop.
     const list=state.markets
       .filter(m=>m.underlying_symbol!==state.selected)
       .sort((a,b)=>{
@@ -716,9 +718,12 @@ footer{margin-left:0}
       .slice(0,20);
     el("scannerRows").replaceChildren();
     list.forEach(m=>{
-      const symbol=m.underlying_symbol; state.scannerSymbols.add(symbol); state.scannerData.set(symbol,[]);
+      const symbol=m.underlying_symbol; state.scannerSymbols.add(symbol);
+      if(!state.scannerData.has(symbol)) state.scannerData.set(symbol,[]);
+      const saved=state.scannerData.get(symbol);
       const tr=document.createElement("tr"); tr.id="scan-"+symbol.replace(/[^a-zA-Z0-9_-]/g,"_");
       tr.innerHTML="<td></td><td>—</td><td>Collecting</td><td>—</td><td>WAIT</td>";
+      if(saved.length) tr.cells[2].textContent=saved.length<55?saved.length+"/55 ticks":"Reconnected · refreshing";
       tr.cells[0].textContent=m.underlying_symbol_name||symbol; el("scannerRows").appendChild(tr);
       try{send({ticks:symbol,subscribe:1,req_id:++state.requestId});}catch(e){el("scannerStatus").textContent=e.message;}
     });
