@@ -224,6 +224,17 @@ footer{margin-left:0}
           <select class="search" id="ticketDuration"><option value="1">1 minute</option><option value="5" selected>5 minutes</option></select>
         </div>
       </div>
+      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px">
+        <div>
+          <label class="small" for="dailyLossLimitInput">MAX DAILY LOSS (USD)</label>
+          <input class="search" id="dailyLossLimitInput" type="number" min="0.5" max="100" step="0.5" value="2.00" inputmode="decimal">
+        </div>
+        <div>
+          <div class="small">RISK PROTECTION</div>
+          <div class="metric" style="font-size:14px">3 losses = stop</div>
+        </div>
+      </div>
+      <div class="small" id="riskSummary" aria-live="polite" style="margin-top:8px">Daily loss limit: $2.00 · Stop after 3 consecutive losses.</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:15px">
         <button class="btn primary" id="quoteRiseBtn" type="button" disabled>Get Rise quote</button>
         <button class="btn" id="quoteFallBtn" type="button" disabled>Get Fall quote</button>
@@ -330,8 +341,11 @@ footer{margin-left:0}
     try {
       const saved = JSON.parse(localStorage.getItem(key) || "null");
       state.riskStats = saved && saved.day === day
-        ? { day, dailyProfit: Number(saved.dailyProfit) || 0, consecutiveLosses: Number(saved.consecutiveLosses) || 0, locked: Boolean(saved.locked) }
-        : { day, dailyProfit: 0, consecutiveLosses: 0, locked: false };
+        ? { day, dailyProfit: Number(saved.dailyProfit) || 0, consecutiveLosses: Number(saved.consecutiveLosses) || 0, dailyLossLimit: Number(saved.dailyLossLimit) > 0 ? Number(saved.dailyLossLimit) : 2, locked: Boolean(saved.locked) }
+        : { day, dailyProfit: 0, consecutiveLosses: 0, dailyLossLimit: 2, locked: false };
+      state.dailyLossLimit = state.riskStats.dailyLossLimit;
+      if (el("dailyLossLimitInput")) el("dailyLossLimitInput").value = state.dailyLossLimit.toFixed(2);
+      renderRiskSummary();
       if (state.riskStats.dailyProfit <= -state.dailyLossLimit ||
           state.riskStats.consecutiveLosses >= state.consecutiveLossLimit) state.riskStats.locked = true;
       localStorage.setItem(key, JSON.stringify(state.riskStats));
@@ -343,6 +357,8 @@ footer{margin-left:0}
 
   function saveRiskStats(accountId) {
     if (!state.riskStats) return;
+    state.riskStats.dailyLossLimit = state.dailyLossLimit;
+    renderRiskSummary();
     try {
       localStorage.setItem("coopsite-risk-" + String(accountId || "demo"), JSON.stringify(state.riskStats));
     } catch {
@@ -364,6 +380,39 @@ footer{margin-left:0}
       return "3 consecutive losses reached. Trading is locked until the next day.";
     }
     return "";
+  }
+
+  function renderRiskSummary() {
+    const node = el("riskSummary");
+    if (!node) return;
+    const stats = state.riskStats;
+    if (!stats) {
+      node.textContent = "Daily loss limit: $2.00 · Stop after 3 consecutive losses.";
+      return;
+    }
+    const pnl = Number(stats.dailyProfit || 0);
+    node.textContent = "Today: " + (pnl >= 0 ? "+" : "") + "$" + pnl.toFixed(2) +
+      " · Losing streak: " + stats.consecutiveLosses + "/3 · Daily stop: $" +
+      Number(state.dailyLossLimit).toFixed(2) + (stats.locked ? " · LOCKED until tomorrow" : "");
+  }
+
+  function setDailyLossLimit() {
+    const input = el("dailyLossLimitInput");
+    const value = Number(input.value);
+    if (!Number.isFinite(value) || value < 0.5 || value > 100) {
+      input.value = Number(state.dailyLossLimit).toFixed(2);
+      el("riskSummary").textContent = "Enter a daily loss limit between $0.50 and $100.";
+      return;
+    }
+    state.dailyLossLimit = Math.round(value * 100) / 100;
+    if (state.riskStats) {
+      state.riskStats.dailyLossLimit = state.dailyLossLimit;
+      if (state.riskStats.dailyProfit <= -state.dailyLossLimit) state.riskStats.locked = true;
+      saveRiskStats(el("accountSelect").value);
+    } else {
+      renderRiskSummary();
+    }
+    updateTicketReady();
   }
 
   function recordSettledTrade(contract, accountId) {
@@ -1113,7 +1162,7 @@ footer{margin-left:0}
       state.quoteContext.duration === Number(el("ticketDuration").value) &&
       Date.now() - state.quoteContext.createdAt < 20000 &&
       accountType === "demo" && state.accountWs && state.accountWs.readyState === WebSocket.OPEN &&
-      !state.tradeInFlight && !state.activeContractId);
+      !state.tradeInFlight && !state.activeContractId && !riskBlockReason(el("accountSelect").value));
     el("buyDemoBtn").disabled = !quoteValid;
     el("ticketMarket").textContent = state.selected || "Choose a market";
     el("ticketAccount").textContent = el("accountSelect").selectedOptions[0]?.textContent || "Demo account required";
@@ -1352,6 +1401,7 @@ footer{margin-left:0}
 
   el("loadAccountsBtn").addEventListener("click", loadDerivAccounts);
   el("balanceConnectBtn").addEventListener("click", connectDemoBalance);
+  el("dailyLossLimitInput").addEventListener("change", setDailyLossLimit);
   el("ticketDuration").addEventListener("change", () => {
     clearTimeout(state.quoteTimer);
     state.quoteRequestId = null;
