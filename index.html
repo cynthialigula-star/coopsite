@@ -280,6 +280,8 @@ footer{margin-left:0}
       </div>
       <div class="metric" id="paperMonitorStatus" style="font-size:18px;margin-top:14px">Monitor stopped</div>
       <div class="small" id="paperMonitorDetail">No orders will be placed. Select a market and allow candle history to load.</div>
+      <div class="small" style="margin-top:10px">Live tick bias: <strong id="paperLiveBias">Collecting live ticks</strong></div>
+      <div class="small" style="margin-top:6px">1-minute confirmation: <strong id="paperCandleCheck">Waiting for candle history</strong></div>
       <div class="tick-log" id="paperSignalLog" aria-live="polite"><div class="small">Paper signals will appear here.</div></div>
       <div class="notice">PAPER MODE ONLY · No Deriv purchase requests are sent from this monitor. Signals are not proof of profitability.</div>
     </div>
@@ -1067,6 +1069,7 @@ footer{margin-left:0}
       el("macdState").textContent = el("bollingerState").textContent = el("atrState").textContent = el("confluenceState").textContent = "Collecting at least 50 ticks";
       el("strategySignal").textContent = "WAIT";
       el("strategyReason").textContent = "Collect at least 50 live ticks for the full indicator set.";
+      el("paperLiveBias").textContent = "Collecting live ticks";
       return;
     }
     const prev20 = calculateEMA(prices.slice(0, -1), 20), prev50 = calculateEMA(prices.slice(0, -1), 50);
@@ -1093,6 +1096,7 @@ footer{margin-left:0}
     const direction = longScore > shortScore ? "BULLISH" : shortScore > longScore ? "BEARISH" : "MIXED";
     const aligned = direction === "BULLISH" ? longScore : direction === "BEARISH" ? shortScore : score;
     const biasReady = aligned >= 4 && direction !== "MIXED";
+    el("paperLiveBias").textContent = biasReady ? direction + " · " + aligned + "/5 checks" : "No strong direction · " + aligned + "/5 checks";
     el("confluenceValue").textContent = score + "/5";
     el("confluenceState").textContent = direction === "MIXED" ? "No directional advantage" : direction + " checks lead · " + aligned + " of 5";
     el("strategySignal").textContent = biasReady ? direction + " BIAS · WAIT" : "WAIT";
@@ -1128,6 +1132,7 @@ footer{margin-left:0}
       el("candleLevelsState").textContent="Need more completed candles";
       el("candleSetupValue").textContent="WAIT";
       el("candleSetupState").textContent="No entry until candle history is ready.";
+      el("paperCandleCheck").textContent = candles.length + "/55 completed candles · collecting";
       return;
     }
     const closes=candles.map(c=>c.close), ema20=calculateEMA(closes,20), ema50=calculateEMA(closes,50), rsi=calculateRSI(closes,14);
@@ -1149,6 +1154,7 @@ footer{margin-left:0}
     el("candleLevelsState").textContent="Recent 20-candle range · reference levels, not guaranteed barriers";
     el("candleSetupValue").textContent=longReady?"WATCH RISE":shortReady?"WATCH FALL":"WAIT";
     el("candleSetupState").textContent=longReady?"Trend, pullback, bullish close and RSI align. Verify market conditions before any trade.":shortReady?"Trend, pullback, bearish close and RSI align. Verify market conditions before any trade.":"No complete setup: wait for trend + pullback + confirming close + momentum.";
+    el("paperCandleCheck").textContent = longReady ? "CONFIRMED RISE" : shortReady ? "CONFIRMED FALL" : "Not confirmed · waiting for pullback and candle close";
     if (state.paperMonitorActive) {
       const setup = longReady ? "RISE" : shortReady ? "FALL" : "";
       const signalKey = state.selected + ":" + last.epoch + ":" + setup;
