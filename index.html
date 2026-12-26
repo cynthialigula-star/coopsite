@@ -125,6 +125,7 @@ footer{margin-left:0}
     <a class="nav-link" href="#account"><span class="nav-icon">◉</span>Trading Account</a>
     <div class="nav-label">TRADING TOOLS</div>
     <a class="nav-link" href="#demo-ticket"><span class="nav-icon">↗</span>Demo Ticket</a>
+    <a class="nav-link" href="#journal"><span class="nav-icon">▤</span>Trade Journal</a>
     <a class="nav-link" href="#tools"><span class="nav-icon">▦</span>Trading Workspace</a>
     <div class="sidebar-note">Connected to Deriv<br><span style="color:var(--gold)">Demo-first workspace</span><br>Demo purchases require confirmation; real trading and bots are still locked.</div>
   </aside>
@@ -251,6 +252,25 @@ footer{margin-left:0}
     </div>
   </section>
 
+  <section class="section" id="journal">
+    <div class="section-head"><h2>Transactions &amp; Trade Journal</h2><span class="small" id="journalAccount">Select a demo account</span></div>
+    <div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="card"><div class="small">RECORDED TRADES</div><div class="metric" id="journalCount">0</div></div>
+      <div class="card"><div class="small">WINS / LOSSES</div><div class="metric" id="journalWinsLosses">0 / 0</div></div>
+      <div class="card"><div class="small">NET PROFIT / LOSS</div><div class="metric" id="journalNet">—</div></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="section-head"><h3>Demo transaction history</h3><button class="btn" id="refreshJournalBtn" type="button">Refresh journal</button></div>
+      <div class="small" id="journalNote">Trades are saved in this browser for the selected demo account. Pending trades update when Deriv reports settlement.</div>
+      <div style="overflow-x:auto;margin-top:12px">
+        <table style="width:100%;border-collapse:collapse;min-width:760px;font-size:13px">
+          <thead><tr><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Time</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Market</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Direction</th><th style="text-align:right;padding:9px;border-bottom:1px solid var(--line)">Stake</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Entry / Exit</th><th style="text-align:right;padding:9px;border-bottom:1px solid var(--line)">P/L</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Result</th></tr></thead>
+          <tbody id="journalRows"><tr><td colspan="7" class="small" style="padding:14px">Connect a demo account to load your journal.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="analyzer">
     <div class="section-head"><h2>Live Market Analyzer</h2><span class="small" id="analyzerStatus">Waiting for live ticks</span></div>
     <div class="grid">
@@ -361,6 +381,8 @@ footer{margin-left:0}
     riskStats: null,
     contractOwners: new Map(),
     settledContractIds: new Set(),
+    journalEntries: [],
+    pendingJournalEntry: null,
     paperMonitorActive: false,
     lastPaperSignalKey: null,
     paperSignalCount: 0,
@@ -432,6 +454,15 @@ footer{margin-left:0}
   }
 
   function riskBlockReason(accountId) {
+    const journal = state.journalEntries.find(x => Number(x.contractId) === id);
+    if (journal) {
+      journal.status = String(contract.status || (profit > 0 ? "WON" : profit < 0 ? "LOST" : "SOLD")).toUpperCase();
+      journal.profit = profit;
+      journal.exitPrice = contract.exit_tick != null ? String(contract.exit_tick) : (contract.sell_price != null ? String(contract.sell_price) : journal.exitPrice);
+      journal.entryPrice = contract.entry_tick != null ? String(contract.entry_tick) : journal.entryPrice;
+      journal.settledAt = Date.now();
+    }
+    saveTradeJournal(accountId);
     const stats = state.riskStats || loadRiskStats(accountId);
     if (stats.day !== tradingDayKey()) loadRiskStats(accountId);
     // Do not trust an old persisted generic lock: daily stop-loss is warning-only.
@@ -476,6 +507,48 @@ footer{margin-left:0}
       saveRiskStats(el("accountSelect").value);
     } else renderRiskSummary();
     updateTicketReady();
+  }
+
+  function journalStorageKey(accountId) { return "coopsite-journal-" + String(accountId || "demo"); }
+
+  function loadTradeJournal(accountId) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(journalStorageKey(accountId)) || "[]");
+      state.journalEntries = Array.isArray(saved) ? saved.filter(x => x && x.contractId).slice(0, 500) : [];
+    } catch { state.journalEntries = []; }
+    renderTradeJournal(accountId);
+  }
+
+  function saveTradeJournal(accountId) {
+    try { localStorage.setItem(journalStorageKey(accountId), JSON.stringify(state.journalEntries.slice(0, 500))); }
+    catch { el("journalNote").textContent = "Browser storage is full or unavailable. This journal may not persist on this device."; }
+    renderTradeJournal(accountId);
+  }
+
+  function renderTradeJournal(accountId) {
+    const rows = el("journalRows");
+    if (!rows) return;
+    const entries = state.journalEntries.slice().sort((a,b) => Number(b.time || 0) - Number(a.time || 0));
+    const settled = entries.filter(x => ["WON","LOST","SOLD","EXPIRED"].includes(x.status));
+    const wins = settled.filter(x => Number(x.profit) > 0).length;
+    const losses = settled.filter(x => Number(x.profit) < 0).length;
+    const net = settled.reduce((sum,x) => sum + (Number(x.profit) || 0), 0);
+    el("journalAccount").textContent = accountId ? "Demo account · " + accountId : "Select a demo account";
+    el("journalCount").textContent = String(entries.length);
+    el("journalWinsLosses").textContent = wins + " / " + losses;
+    el("journalNet").textContent = (net >= 0 ? "+" : "") + net.toFixed(2) + " USD";
+    if (!entries.length) {
+      rows.innerHTML = '<tr><td colspan="7" class="small" style="padding:14px">No demo trades recorded yet. Confirm a demo trade and it will appear here.</td></tr>';
+      return;
+    }
+    rows.innerHTML = entries.map(x => {
+      const dt = new Date(Number(x.time || Date.now()));
+      const time = Number.isFinite(dt.getTime()) ? dt.toLocaleString() : "—";
+      const pnl = Number(x.profit);
+      const pnlText = Number.isFinite(pnl) ? (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + " " + (x.currency || "USD") : "Pending";
+      const entryExit = (x.entryPrice != null ? x.entryPrice : "—") + " / " + (x.exitPrice != null ? x.exitPrice : "—");
+      return '<tr><td style="padding:9px;border-bottom:1px solid var(--line)">' + time + '</td><td style="padding:9px;border-bottom:1px solid var(--line)">' + String(x.market || "—") + '</td><td style="padding:9px;border-bottom:1px solid var(--line)">' + String(x.direction || "—") + '</td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)">' + Number(x.stake || 0).toFixed(2) + ' ' + String(x.currency || "USD") + '</td><td style="padding:9px;border-bottom:1px solid var(--line)">' + entryExit + '</td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)">' + pnlText + '</td><td style="padding:9px;border-bottom:1px solid var(--line)">' + String(x.status || "PENDING") + '</td></tr>';
+    }).join("");
   }
 
   function recordSettledTrade(contract, accountId) {
@@ -1445,6 +1518,7 @@ footer{margin-left:0}
         ws.send(JSON.stringify({ balance: 1, subscribe: 1, req_id: 71 }));
         if (selectedType === "demo") {
           loadRiskStats(accountId);
+          loadTradeJournal(accountId);
           state.demoPortfolioReady = false;
           state.portfolioRequestId = ++state.requestId + 5000;
           ws.send(JSON.stringify({ portfolio: 1, req_id: state.portfolioRequestId }));
@@ -1532,6 +1606,10 @@ footer{margin-left:0}
           }
           state.activeContractId = contractId;
           state.contractOwners.set(contractId, state.pendingBuyAccountId || accountId);
+          const pending = state.pendingJournalEntry || {};
+          state.journalEntries.unshift({ ...pending, contractId, status: "PENDING", profit: null, time: pending.time || Date.now() });
+          state.pendingJournalEntry = null;
+          saveTradeJournal(state.pendingBuyAccountId || accountId);
           state.openContractIds.add(contractId);
           el("tradeStatus").textContent = "DEMO contract #" + contractId + " purchased. Waiting for settlement...";
           state.contractRequestId = ++state.requestId + 3000;
@@ -1761,6 +1839,7 @@ footer{margin-left:0}
       "This uses virtual demo funds only. Continue?"
     );
     if (!confirmed) return;
+    state.pendingJournalEntry = { time: Date.now(), market: context.market, direction: proposal.direction || "Rise/Fall", stake, currency, ticks: context.ticks, entryPrice: proposal.spot != null ? String(proposal.spot) : null, exitPrice: null };
     state.tradeInFlight = true;
     state.quoteProposal = null;
     state.quoteContext = null;
@@ -1789,6 +1868,8 @@ footer{margin-left:0}
       updateTicketReady();
     }
   }
+
+  el("refreshJournalBtn")?.addEventListener("click", () => loadTradeJournal(el("accountSelect").value));
 
   function requestDemoQuote(direction) {
     const ws = state.accountWs;
