@@ -403,11 +403,16 @@ footer{margin-left:0}
         : { day, dailyProfit: 0, consecutiveLosses: 0, dailyLossLimit: 2, targetProfit: 2, locked: false };
       state.dailyLossLimit = state.riskStats.dailyLossLimit;
       state.targetProfit = state.riskStats.targetProfit;
+      // A previous daily stop-loss lock is now a warning, not a full-day trading block.
+      if (state.riskStats.dailyProfit <= -state.dailyLossLimit &&
+          state.riskStats.dailyProfit < state.targetProfit &&
+          state.riskStats.consecutiveLosses < state.consecutiveLossLimit) {
+        state.riskStats.locked = false;
+      }
       if (el("stopLossInput")) el("stopLossInput").value = state.dailyLossLimit.toFixed(2);
       if (el("targetProfitInput")) el("targetProfitInput").value = state.targetProfit.toFixed(2);
       renderRiskSummary();
-      if (state.riskStats.dailyProfit <= -state.dailyLossLimit ||
-          state.riskStats.dailyProfit >= state.targetProfit ||
+      if (state.riskStats.dailyProfit >= state.targetProfit ||
           state.riskStats.consecutiveLosses >= state.consecutiveLossLimit) state.riskStats.locked = true;
       localStorage.setItem(key, JSON.stringify(state.riskStats));
     } catch {
@@ -431,10 +436,9 @@ footer{margin-left:0}
   function riskBlockReason(accountId) {
     const stats = state.riskStats || loadRiskStats(accountId);
     if (stats.day !== tradingDayKey()) loadRiskStats(accountId);
-    if (state.riskStats.locked || state.riskStats.dailyProfit <= -state.dailyLossLimit) {
-      state.riskStats.locked = true;
+    if (state.riskStats.locked) {
       saveRiskStats(accountId);
-      return "Stop loss reached ($" + state.dailyLossLimit.toFixed(2) + "). Trading is locked until the next day.";
+      return "Your daily risk limit is active. Trading is locked until the next day.";
     }
     if (state.riskStats.dailyProfit >= state.targetProfit) {
       state.riskStats.locked = true;
@@ -461,7 +465,8 @@ footer{margin-left:0}
     node.textContent = "Today: " + (pnl >= 0 ? "+" : "") + "$" + pnl.toFixed(2) +
       " · Losing streak: " + stats.consecutiveLosses + "/3 · Stop loss: $" +
       Number(state.dailyLossLimit).toFixed(2) + " · Target: $" + Number(state.targetProfit).toFixed(2) +
-      (stats.locked ? " · LOCKED until tomorrow" : "");
+      (stats.locked ? " · LOCKED until tomorrow" :
+        pnl <= -Number(state.dailyLossLimit) ? " · DAILY STOP-LOSS HIT — manual trading still available" : "");
   }
 
   function setRiskLimits() {
@@ -478,7 +483,7 @@ footer{margin-left:0}
     if (state.riskStats) {
       state.riskStats.dailyLossLimit = state.dailyLossLimit;
       state.riskStats.targetProfit = state.targetProfit;
-      if (state.riskStats.dailyProfit <= -state.dailyLossLimit || state.riskStats.dailyProfit >= state.targetProfit) state.riskStats.locked = true;
+      if (state.riskStats.dailyProfit >= state.targetProfit) state.riskStats.locked = true;
       saveRiskStats(el("accountSelect").value);
     } else renderRiskSummary();
     updateTicketReady();
@@ -494,7 +499,7 @@ footer{margin-left:0}
     stats.dailyProfit = Math.round((stats.dailyProfit + profit) * 100) / 100;
     if (profit < 0) stats.consecutiveLosses += 1;
     else if (profit > 0) stats.consecutiveLosses = 0;
-    if (stats.dailyProfit <= -state.dailyLossLimit || stats.dailyProfit >= state.targetProfit || stats.consecutiveLosses >= state.consecutiveLossLimit) {
+    if (stats.dailyProfit >= state.targetProfit || stats.consecutiveLosses >= state.consecutiveLossLimit) {
       stats.locked = true;
     }
     saveRiskStats(accountId);
