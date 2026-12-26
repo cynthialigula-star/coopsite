@@ -270,7 +270,7 @@ footer{margin-left:0}
     <div class="notice">Tick indicators and 1-minute completed-candle analysis are separate. A setup requires trend alignment, a pullback to EMA20, a confirming candle close and momentum confirmation. Signals are educational filters, not guarantees of profit.</div>
   </section>
 
-  <section class="section" id="scanner"><div class="section-head"><h2>Synthetic Indices Scanner</h2><span class="small" id="scannerStatus">Waiting for markets</span></div><div class="card"><div class="small" style="margin-bottom:10px">LIVE TICK SCAN · EMA 20 / EMA 50 / RSI 14</div><div style="overflow-x:auto"><table class="scanner-table"><thead><tr><th>Market</th><th>Price</th><th>Trend</th><th>RSI</th><th>Signal</th></tr></thead><tbody id="scannerRows"><tr><td colspan="5" class="small">Connect to Deriv to begin scanning.</td></tr></tbody></table></div><div class="small" style="margin-top:10px">Watches up to 20 additional Synthetic Indices. Trend context only; no trades are placed because candle-close and pullback confirmation are not yet available.</div></div></section>
+  <section class="section" id="scanner"><div class="section-head"><h2>Synthetic Indices Scanner</h2><span class="small" id="scannerStatus">Waiting for markets</span></div><div class="card"><div class="small" style="margin-bottom:10px">LIVE TICK SCAN · EMA 20 / EMA 50 / RSI 14</div><div style="overflow-x:auto"><table class="scanner-table"><thead><tr><th>Market</th><th>Price</th><th>Trend</th><th>RSI</th><th>Signal</th></tr></thead><tbody id="scannerRows"><tr><td colspan="5" class="small">Connect to Deriv to begin scanning.</td></tr></tbody></table></div><div class="small" style="margin-top:10px">Prioritizes Volatility indices among up to 20 additional Synthetic Indices. Trend context only; no trades are placed because candle-close and pullback confirmation are not yet available.</div></div></section>
   <section class="section" id="tools">
     <div class="section-head"><h2>Trading Workspace</h2><span class="small">Modules in development</span></div>
     <div class="grid">
@@ -704,7 +704,16 @@ footer{margin-left:0}
     if (!state.ws || state.ws.readyState !== WebSocket.OPEN || !state.markets.length) return;
     for (const id of state.scannerSubscriptions.values()) { try { send({forget:id,req_id:++state.requestId}); } catch {} }
     state.scannerSubscriptions.clear(); state.scannerSymbols.clear(); state.scannerData.clear();
-    const list=state.markets.filter(m=>m.underlying_symbol!==state.selected).slice(0,20);
+    const list=state.markets
+      .filter(m=>m.underlying_symbol!==state.selected)
+      .sort((a,b)=>{
+        const an=String(a.underlying_symbol_name||a.underlying_symbol);
+        const bn=String(b.underlying_symbol_name||b.underlying_symbol);
+        const av=/volatility/i.test(an), bv=/volatility/i.test(bn);
+        if(av!==bv) return av?-1:1;
+        return an.localeCompare(bn);
+      })
+      .slice(0,20);
     el("scannerRows").replaceChildren();
     list.forEach(m=>{
       const symbol=m.underlying_symbol; state.scannerSymbols.add(symbol); state.scannerData.set(symbol,[]);
