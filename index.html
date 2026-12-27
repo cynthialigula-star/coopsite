@@ -1187,7 +1187,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     } else if(type==="DIGITMATCH"){
       if(ds.length>=n&&ds.slice(-n).every(d=>d!==barrier))return {key:symbol+":"+digitKeys.slice(-n).join("|"),direction:"DIGITMATCH"};
     } else if(type==="DIGITDIFF"){
-      if(ds.length>=n&&ds.slice(-n).every(d=>d!==barrier))return {key:symbol+":"+digitKeys.slice(-n).join("|"),direction:"DIGITDIFF"};
+      if(ds.length>=n&&ds.slice(-n).every(d=>d===barrier))return {key:symbol+":"+digitKeys.slice(-n).join("|"),direction:"DIGITDIFF"};
     }
     return null;
   }
