@@ -1269,7 +1269,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
         return an.localeCompare(bn);
       })
       .sort((a,b)=>a.underlying_symbol===state.selected?-1:b.underlying_symbol===state.selected?1:0)
-      .slice(0,20);
+      ;
     el("scannerRows").replaceChildren();
     list.forEach(m=>{
       const symbol=m.underlying_symbol; state.scannerSymbols.add(symbol);
@@ -2506,7 +2506,7 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
       actions.style.cssText = "display:flex;gap:6px;flex-shrink:0";
       const start = document.createElement("button");
        start.className = "btn primary"; start.type = "button"; start.textContent = "Start demo";
-       start.addEventListener("click", () => startBotEngine({...item,id:"builder-"+item.id,name:item.name,market:(Array.isArray(item.markets)&&item.markets[0])||item.market,strategyType:item.strategyType||item.contractType,contractType:item.contractType,entryRule:(item.conditions||[]).includes("last3_each_lte_2")?"last3_each_lte_2":item.entryRule,maxTrades:10,durationUnit:["CALL","PUT"].includes(item.contractType)?"m":"t",duration:1}));
+       start.addEventListener("click", () => startBotEngine({...item,id:"builder-"+item.id,name:item.name,markets:(Array.isArray(item.markets)&&item.markets.length?item.markets:[item.market||"R_100"]),market:(Array.isArray(item.markets)&&item.markets[0])||item.market,strategyType:item.strategyType||item.contractType,contractType:item.contractType,entryRule:(item.conditions||[]).includes("last3_each_lte_2")?"last3_each_lte_2":item.entryRule,maxTrades:10,durationUnit:["CALL","PUT"].includes(item.contractType)?"m":"t",duration:1}));
        const load = document.createElement("button");
       load.className = "btn";
       load.type = "button";
