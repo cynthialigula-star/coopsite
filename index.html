@@ -1032,7 +1032,6 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
         const firstOpen = state.markets.find(m => m.exchange_is_open !== 0 && m.is_trading_suspended !== 1);
         const nextMarket = previousSelection || firstOpen || state.markets[0];
         selectMarket(nextMarket.underlying_symbol);
-        startScanner();
       } else {
         showError("Deriv returned no active Synthetic Indices.");
       }
@@ -1164,7 +1163,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     return Number.isInteger(digit)?digit:null;
   }
   function botEntrySignal(symbol,quote,epoch) {
-    const b=state.botEngine,c=b.config;if(!c||symbol!==c.market)return null;
+    const b=state.botEngine,c=b.config;if(!c||!c.markets?.includes(symbol)return null;
     const type=c.strategyType,ds=b.marketDigits.get(symbol)||[],digitKeys=b.marketDigitKeys.get(symbol)||[],n=c.lookback||3,barrier=c.barrier??2;
     if(!c.markets.includes(symbol))return null;
     if(type==="CALL"||type==="PUT"||type==="RISE_FALL"){
@@ -1173,7 +1172,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       return {key:symbol+":"+signal.candleEpoch+":"+signal.direction,direction:signal.direction};
     }
     if(type==="DIGITOVER"&&c.entryRule==="last3_each_lte_2" || type==="DIGITOVER"&&c.contractLabel==="Over 2"){
-      if(ds.length>=3&&ds.slice(-3).every(d=>d<=2))return {key:symbol+":"+b.digitKeys.slice(-3).join("|"),direction:"DIGITOVER"};
+      if(ds.length>=3&&ds.slice(-3).every(d=>d<=2))return {key:symbol+":"+digitKeys.slice(-3).join("|"),direction:"DIGITOVER"};
       return null;
     }
     if(type==="OVER_CUSTOM"||type==="DIGITOVER"){
@@ -1829,6 +1828,9 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
   }
 
   function handleAccountChange() {
+    const b=state.botEngine;
+    const lockedId=(b?.running||b?.contractId||b?.buyRequestId)?b.config?.accountId:(state.pendingBuyAccountId||(state.activeContractId?state.contractOwners.get(state.activeContractId):null)||state.connectedAccountId);
+    if ((b?.running||b?.contractId||b?.buyRequestId||state.tradeInFlight||state.activeContractId) && lockedId) { el("accountSelect").value=lockedId;state.accountWs=state.accountConnections.get(lockedId)||null;state.connectedAccountId=state.accountWs&&state.accountWs.readyState===WebSocket.OPEN?lockedId:null;showSelectedAccount();el("accountStatus").textContent="Account switching is locked while a bot or demo contract is active.";return; }
     if (state.botEngine?.running && state.botEngine.config?.accountId) { const id=state.botEngine.config.accountId; el("accountSelect").value=id; state.accountWs=state.accountConnections.get(id)||null; state.connectedAccountId=state.accountWs&&state.accountWs.readyState===WebSocket.OPEN?id:null; showSelectedAccount(); el("accountStatus").textContent="Stop the running bot before switching accounts."; return; }
     if ((state.tradeInFlight || state.activeContractId) && state.connectedAccountId) {
       el("accountSelect").value = state.connectedAccountId;
@@ -2274,7 +2276,8 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
       "This uses virtual demo funds only. Continue?"
     );
     if (!confirmed) return;
-    state.pendingJournalEntry = { time: Date.now(), market: context.market, direction: proposal.direction || "Rise/Fall", stake, currency, ticks: context.ticks, entryPrice: proposal.spot != null ? String(proposal.spot) : null, exitPrice: null };
+state.pendingBuyAccountId = el("accountSelect").value;
+        state.pendingJournalEntry = { time: Date.now(), market: context.market, direction: proposal.direction || "Rise/Fall", stake, currency, ticks: context.ticks, entryPrice: proposal.spot != null ? String(proposal.spot) : null, exitPrice: null };
     state.tradeInFlight = true;
     state.quoteProposal = null;
     state.quoteContext = null;
