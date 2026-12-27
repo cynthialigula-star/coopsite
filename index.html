@@ -1224,14 +1224,14 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   }
   function handleBotBuyResult(message) {
     const b=state.botEngine;if(!b.buyRequestId||message.req_id!==b.buyRequestId)return;
-    b.buyRequestId=null;
+    clearTimeout(b.buyTimer);b.buyTimer=null;b.buyRequestId=null;
     if(message.error){b.phase="monitoring";b.status="Deriv rejected bot purchase: "+(message.error.message||"unknown error");updateBotEngineUi();return;}
     const id=Number(message.buy?.contract_id);
     if(Number.isSafeInteger(id)&&id>0){b.contractId=id;b.phase="open";b.status="Demo contract #"+id+" open · waiting for settlement";updateBotEngineUi();}
   }
   function handleBotBuyError(message) {
     const b=state.botEngine;if(!b.buyRequestId||message.req_id!==b.buyRequestId)return;
-    b.buyRequestId=null;b.phase="monitoring";b.status="Demo purchase rejected: "+(message.error?.message||"unknown error");updateBotEngineUi();
+    clearTimeout(b.buyTimer);b.buyTimer=null;b.buyRequestId=null;b.phase="monitoring";b.status="Demo purchase rejected: "+(message.error?.message||"unknown error");updateBotEngineUi();
   }
   function handleBotSettlement(entry,profit) {
     const b=state.botEngine;if(!entry?.botId||!b.config||entry.botId!==b.config.id)return;
@@ -1239,7 +1239,9 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     if(b.trades>=b.maxTrades){b.running=false;b.phase="stopped";b.status="Trade limit reached";}
     else if(!b.running){b.phase="stopped";b.status="Stopped · existing position settled";}
     else {b.phase="monitoring";b.status="Settled · waiting for next distinct signal";}
-    if(b.losses>=3)b.status+=" · caution: 3 consecutive account losses";
+    if(b.losses>=3)b.status+=" · caution: 3 bot losses recorded";
+    if(Number(b.config.stopLoss)>0&&b.net<=-Number(b.config.stopLoss))b.status+=" · stop-loss warning reached; bot remains available";
+    if(Number(b.config.takeProfit)>0&&b.net>=Number(b.config.takeProfit))b.status+=" · take-profit warning reached; bot remains available";
     updateBotEngineUi();
   }
 
