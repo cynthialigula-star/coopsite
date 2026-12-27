@@ -419,7 +419,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       <div class="small" id="journalNote">Trades are saved in this browser for the selected demo account. Pending trades update when Deriv reports settlement.</div>
       <div style="overflow-x:auto;margin-top:12px">
         <table style="width:100%;border-collapse:collapse;min-width:760px;font-size:13px">
-          <thead><tr><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Time</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Market</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Direction</th><th style="text-align:right;padding:9px;border-bottom:1px solid var(--line)">Stake</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Entry / Exit</th><th style="text-align:right;padding:9px;border-bottom:1px solid var(--line)">P/L</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Result</th></tr></thead>
+          <thead><tr><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Time</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Market</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Direction</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Execution details</th><th style="text-align:right;padding:9px;border-bottom:1px solid var(--line)">Stake</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Entry / Exit</th><th style="text-align:right;padding:9px;border-bottom:1px solid var(--line)">P/L</th><th style="text-align:left;padding:9px;border-bottom:1px solid var(--line)">Result</th></tr></thead>
           <tbody id="journalRows"><tr><td colspan="7" class="small" style="padding:14px">Connect a demo account to load your journal.</td></tr></tbody>
         </table>
       </div>
@@ -722,11 +722,14 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     renderTradeJournal(accountId);
   }
 
+  function journalSafeText(value) {
+    return String(value == null ? "—" : value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  }
   function renderTradeJournal(accountId) {
     const rows = el("journalRows");
     if (!rows) return;
     const entries = state.journalEntries.slice().sort((a,b) => Number(b.time || 0) - Number(a.time || 0));
-    const settled = entries.filter(x => ["WON","LOST","SOLD","EXPIRED"].includes(x.status));
+    const settled = entries.filter(x => ["WON","LOST","SOLD","EXPIRED"].includes(String(x.status || "").toUpperCase()));
     const wins = settled.filter(x => Number(x.profit) > 0).length;
     const losses = settled.filter(x => Number(x.profit) < 0).length;
     const net = settled.reduce((sum,x) => sum + (Number(x.profit) || 0), 0);
@@ -735,7 +738,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     el("journalWinsLosses").textContent = wins + " / " + losses;
     el("journalNet").textContent = (net >= 0 ? "+" : "") + net.toFixed(2) + " USD";
     if (!entries.length) {
-      rows.innerHTML = '<tr><td colspan="7" class="small" style="padding:14px">No demo trades recorded yet. Confirm a demo trade and it will appear here.</td></tr>';
+      rows.innerHTML = '<tr><td colspan="8" class="small" style="padding:14px">No demo trades recorded yet. Confirm a demo trade and it will appear here.</td></tr>';
       return;
     }
     rows.innerHTML = entries.map(x => {
@@ -744,7 +747,9 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       const pnl = Number(x.profit);
       const pnlText = Number.isFinite(pnl) ? (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + " " + (x.currency || "USD") : "Pending";
       const entryExit = (x.entryPrice != null ? x.entryPrice : "—") + " / " + (x.exitPrice != null ? x.exitPrice : "—");
-      return '<tr><td style="padding:9px;border-bottom:1px solid var(--line)">' + time + '</td><td style="padding:9px;border-bottom:1px solid var(--line)">' + String(x.market || "—") + '</td><td style="padding:9px;border-bottom:1px solid var(--line)">' + String(x.direction || "—") + '</td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)">' + Number(x.stake || 0).toFixed(2) + ' ' + String(x.currency || "USD") + '</td><td style="padding:9px;border-bottom:1px solid var(--line)">' + entryExit + '</td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)">' + pnlText + '</td><td style="padding:9px;border-bottom:1px solid var(--line)">' + String(x.status || "PENDING") + '</td></tr>';
+      const durationText = x.duration ? (x.duration + " " + (x.durationUnit === "m" ? "min" : "ticks")) : "—";
+      const detailText = "Contract #" + (x.contractId || "—") + " · " + (x.botName || "Manual trade") + " · " + durationText + " · Account " + (x.accountId || accountId || "—");
+      return '<tr><td style="padding:9px;border-bottom:1px solid var(--line)">' + journalSafeText(time) + '</td><td style="padding:9px;border-bottom:1px solid var(--line)">' + journalSafeText(x.market || "—") + '</td><td style="padding:9px;border-bottom:1px solid var(--line)">' + journalSafeText(x.direction || "—") + '</td><td style="padding:9px;border-bottom:1px solid var(--line)">' + journalSafeText(detailText) + '</td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)">' + Number(x.stake || 0).toFixed(2) + ' ' + journalSafeText(x.currency || "USD") + '</td><td style="padding:9px;border-bottom:1px solid var(--line)">' + journalSafeText(entryExit) + '</td><td style="padding:9px;text-align:right;border-bottom:1px solid var(--line)">' + journalSafeText(pnlText) + '</td><td style="padding:9px;border-bottom:1px solid var(--line)">' + journalSafeText(x.status || "PENDING") + '</td></tr>';
     }).join("");
   }
 
@@ -759,6 +764,9 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
         time: Number(contract.date_start || contract.purchase_time || 0) * 1000 || Date.now(),
         market: contract.underlying || contract.underlying_symbol || "Recovered position",
         direction: contract.contract_type || "Unknown",
+        duration: contract.duration || null,
+        durationUnit: contract.duration_unit === "m" ? "m" : "t",
+        accountId: accountId || null,
         stake: Number(contract.buy_price || 0),
         currency: contract.currency || "USD",
         entryPrice: contract.entry_tick != null ? String(contract.entry_tick) : null,
@@ -1234,7 +1242,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       b.paused=true;b.phase="monitoring";b.status="Deriv returned an invalid quote or demo connection changed · paused for review";updateBotEngineUi();return true;
     }
     const buyReq=++state.requestId+8000;b.buyRequestId=buyReq;b.phase="buying";b.status="Sending one demo purchase · "+b.config.market;
-    state.pendingBuyAccountId=accountId;state.pendingJournalEntry={time:Date.now(),market:b.pendingMarket||b.config.market,direction:b.config.name+" · "+(p.contract_type||b.config.contractType),stake:b.config.stake,currency:p.currency||b.config.currency,entryPrice:p.spot!=null?String(p.spot):null,exitPrice:null,botId:b.config.id,botName:b.config.name};
+    state.pendingBuyAccountId=accountId;state.pendingJournalEntry={time:Date.now(),market:b.pendingMarket||b.config.market,direction:p.contract_type||b.config.contractType,stake:b.config.stake,currency:p.currency||b.config.currency,entryPrice:p.spot!=null?String(p.spot):null,exitPrice:null,botId:b.config.id,botName:b.config.name,accountId:accountId,duration:b.config.duration,durationUnit:b.config.durationUnit};
     state.tradeInFlight=true;state.buyRequestId=buyReq;updateBotEngineUi();
     try{ws.send(JSON.stringify({buy:p.id,price:ask,req_id:buyReq}));b.buyTimer=setTimeout(()=>{if(b.buyRequestId===buyReq){b.running=false;b.phase="unknown";b.status="Purchase status unknown · do not retry; verify Deriv open positions";updateBotEngineUi();}},12000);}
     catch(error){state.buyRequestId=null;state.tradeInFlight=false;state.pendingJournalEntry=null;state.pendingBuyAccountId=null;b.buyRequestId=null;b.phase="monitoring";b.status="Demo purchase send failed: "+error.message;updateBotEngineUi();}
