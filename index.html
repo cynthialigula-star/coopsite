@@ -224,6 +224,16 @@ footer{color:#8199b0}
  .dashboard-lower{grid-template-columns:1fr}
 }
 
+
+/* Workspace pages: keep each tool inside its own navigation destination */
+.dashboard-hint{margin:26px auto 0;max-width:460px;color:#91a8bf;font-size:12px;line-height:1.6}
+main .section[data-coop-page]{display:none!important}
+main .section[data-coop-page].coop-page-active{display:block!important}
+main #overview[data-coop-page="dashboard"],main #dashboard-home[data-coop-page="dashboard"]{display:block!important}
+main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home[data-coop-page="dashboard"].coop-page-hidden{display:none!important}
+.sidebar .nav-link.active{background:#10283c;border:0;border-bottom:2px solid #20d4e2;color:#fff}
+@media(max-width:900px){.sidebar{justify-content:flex-start}}
+
 </style>
 </head>
 <body>
@@ -234,13 +244,15 @@ footer{color:#8199b0}
 
 <div class="app-shell">
   <aside class="sidebar" aria-label="Main navigation">
-    <a class="nav-link active" href="#overview"><span class="nav-icon">⌂</span>Dashboard</a>
-    <a class="nav-link" href="#bot-builder"><span class="nav-icon">⚙</span>Bot Builder</a>
-    <a class="nav-link" href="#automation"><span class="nav-icon">☁</span>Cloud Trader</a>
-    <a class="nav-link" href="#tools"><span class="nav-icon">♧</span>Free Bots</a>
-    <a class="nav-link" href="#markets"><span class="nav-icon">⌁</span>Markets</a>
-    <a class="nav-link" href="#scanner"><span class="nav-icon">⌕</span>Scanner</a>
-    <a class="nav-link" href="#journal"><span class="nav-icon">▤</span>Journal</a>
+    <a class="nav-link active" href="#overview" data-coop-page="dashboard"><span class="nav-icon">⌂</span>Dashboard</a>
+    <a class="nav-link" href="#bot-builder" data-coop-page="bot-builder"><span class="nav-icon">⚙</span>Bot Builder</a>
+    <a class="nav-link" href="#demo-ticket" data-coop-page="manual"><span class="nav-icon">☷</span>Manual Trader</a>
+    <a class="nav-link" href="#automation" data-coop-page="cloud"><span class="nav-icon">☁</span>Cloud Trader</a>
+    <a class="nav-link" href="#markets" data-coop-page="markets"><span class="nav-icon">⌁</span>Markets</a>
+    <a class="nav-link" href="#analyzer" data-coop-page="analyzer"><span class="nav-icon">⌕</span>Market Analyzer</a>
+    <a class="nav-link" href="#scanner" data-coop-page="scanner"><span class="nav-icon">◉</span>AI Scanner</a>
+    <a class="nav-link" href="#journal" data-coop-page="journal"><span class="nav-icon">▤</span>Journal</a>
+    <a class="nav-link" href="#tools" data-coop-page="tools"><span class="nav-icon">▦</span>Tools</a>
   </aside>
   <div class="workspace">
 <main>
@@ -278,28 +290,7 @@ footer{color:#8199b0}
       <h2>Welcome back, Cooper</h2>
       <div class="welcome-rule"><span></span></div>
       <p>“Trade with patience. Let the setup come to you.”</p>
-    </div>
-    <div class="grid dashboard-tiles">
-      <a class="card launch-card launch-load" href="#bot-builder">
-        <span class="tile-number">01</span><span class="tile-icon">⌘</span>
-        <h3>Load Bot</h3><p>Open and configure your saved trading strategies.</p><span class="tag">CHOOSE A BOT <b>↗</b></span>
-      </a>
-      <a class="card launch-card launch-library" href="#bot-builder">
-        <span class="tile-number">02</span><span class="tile-icon">◇</span>
-        <h3>Strategy Library</h3><p>Build, save and manage your trading setups.</p><span class="tag">EXPLORE STRATEGIES <b>↗</b></span>
-      </a>
-      <a class="card launch-card launch-speed" href="#automation">
-        <span class="tile-number">03</span><span class="tile-icon">◴</span>
-        <h3>Speed Bot</h3><p>Open the strategy monitor and follow live setup conditions.</p><span class="tag">LAUNCH MONITOR <b>↗</b></span>
-      </a>
-      <a class="card launch-card launch-manual" href="#demo-ticket">
-        <span class="tile-number">04</span><span class="tile-icon">☷</span>
-        <h3>Manual Trading</h3><p>Choose a market and place a confirmed demo trade.</p><span class="tag">START MANUAL TRADING <b>↗</b></span>
-      </a>
-    </div>
-    <div class="dashboard-lower">
-      <div class="card dashboard-welcome"><div class="eyebrow">YOUR WORKSPACE</div><h3>Everything you need to analyse and practise.</h3><p class="sub">Connect Deriv, select a demo account, then open a market, strategy or trade ticket. Your market feeds, analysis, transaction history and journal remain available below.</p><a class="text-link" href="#account">Connect your Deriv account →</a></div>
-      <div class="card dashboard-safety"><div class="small">EXECUTION STATUS</div><div class="metric">DEMO ONLY</div><p class="sub">Manual purchases require confirmation. Strategy monitoring remains paper-only; real-money trading is disabled.</p></div>
+      <div class="dashboard-hint">Choose a workspace from the navigation above. Each tool opens in its own section.</div>
     </div>
   </section>
 
@@ -2487,6 +2478,39 @@ footer{color:#8199b0}
   });
 
   connect();
+})();
+</script>
+
+<script>
+(() => {
+  "use strict";
+  const pageMap = {"overview":"dashboard","dashboard-home":"dashboard","account":"markets","markets":"markets","demo-ticket":"manual","journal":"journal","analyzer":"analyzer","bot-builder":"bot-builder","automation":"cloud","scanner":"scanner","tools":"tools"};
+  const sections = Array.from(document.querySelectorAll("main > section"));
+  sections.forEach(section => { if (pageMap[section.id]) section.dataset.coopPage = pageMap[section.id]; });
+  const navLinks = Array.from(document.querySelectorAll(".sidebar .nav-link[data-coop-page]"));
+  function showPage(page, updateHash) {
+    if (!navLinks.some(link => link.dataset.coopPage === page)) page = "dashboard";
+    sections.forEach(section => {
+      const belongs = section.dataset.coopPage === page;
+      section.classList.toggle("coop-page-active", belongs);
+      if (section.dataset.coopPage === "dashboard") section.classList.toggle("coop-page-hidden", page !== "dashboard");
+      section.setAttribute("aria-hidden", belongs ? "false" : "true");
+    });
+    navLinks.forEach(link => {
+      const active = link.dataset.coopPage === page;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current","page");
+      else link.removeAttribute("aria-current");
+    });
+    if (updateHash) {
+      const activeLink = navLinks.find(link => link.dataset.coopPage === page);
+      if (activeLink) history.replaceState(null,"",activeLink.getAttribute("href"));
+    }
+    window.scrollTo({top:0,behavior:"auto"});
+  }
+  navLinks.forEach(link => link.addEventListener("click", event => { event.preventDefault(); showPage(link.dataset.coopPage,true); }));
+  window.addEventListener("hashchange", () => showPage(pageMap[location.hash.slice(1)] || "dashboard",false));
+  showPage(pageMap[location.hash.slice(1)] || "dashboard",false);
 })();
 </script>
 </body>
