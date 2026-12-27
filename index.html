@@ -2580,7 +2580,7 @@ addPage("signal-ai","Signal AI","Transparent, rule-based signal analysis",
 const sections=[...main.querySelectorAll(":scope > section")];
 function show(page){
  const valid=pages.some(p=>p[0]===page);if(!valid)page="dashboard";
- sections.forEach(s=>{const on=s.dataset.coopPage===page;s.classList.toggle("coop-page-active",on);s.setAttribute("aria-hidden",on?"false":"true")});
+ sections.forEach(s=>{const on=s.dataset.coopPage===page;s.classList.toggle("coop-page-active",on);if(s.dataset.coopPage==="dashboard")s.classList.toggle("coop-page-hidden",!on);s.setAttribute("aria-hidden",on?"false":"true")});
  nav.querySelectorAll(".nav-link").forEach(a=>{const on=a.dataset.coopPage===page;a.classList.toggle("active",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
  history.replaceState(null,"","#"+(pages.find(p=>p[0]===page)?.[1]||"overview"));window.scrollTo(0,0);
 }
