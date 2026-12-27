@@ -292,6 +292,18 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
 .bb-transactions td{color:#d9eaf6}
 @media(max-width:850px){.bb-shell{grid-template-columns:1fr}.bb-blocks{position:static}.bb-blocks .bb-block-group{grid-template-columns:repeat(2,minmax(0,1fr))}.bb-block-group>span{grid-column:1/-1}.bb-sidebar-note{display:none}}
 @media(max-width:600px){.bb-blocks{padding:11px}.bb-blocks .bb-block-group{grid-template-columns:repeat(2,minmax(0,1fr))}.bb-block-card{padding:13px}.bb-runbar{align-items:stretch;flex-direction:column}.bb-runbar .builder-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.bb-runbar .btn.primary{grid-column:1/-1;min-height:43px}.bb-transactions{padding:12px}}
+
+/* Compact dropdown controls for Bot Builder */
+.coop-builder-page .builder-fields{gap:10px}
+.coop-builder-page .builder-field{min-width:0}
+.coop-builder-page .builder-field input:not([type=checkbox]),
+.coop-builder-page .builder-field select{width:100%;min-width:0;box-sizing:border-box;min-height:36px;padding:8px 10px;border-radius:7px}
+.coop-builder-page .builder-field select{appearance:auto;cursor:pointer}
+.coop-builder-page #builderMarkets{font-weight:700}
+.coop-builder-page #builderPreset{opacity:.85}
+.coop-builder-page .bb-block-card{padding:13px}
+.coop-builder-page .bb-block-heading{margin-bottom:11px}
+@media(max-width:600px){.coop-builder-page .builder-fields{grid-template-columns:1fr 1fr;gap:9px}.coop-builder-page .builder-field{min-width:0}.coop-builder-page .builder-field label{font-size:9px}.coop-builder-page .builder-field input:not([type=checkbox]),.coop-builder-page .builder-field select{font-size:13px;min-height:35px;padding:7px}}
 </style>
 </head>
 <body>
@@ -509,7 +521,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
           <div class="builder-field"><label class="small" for="builderContractType">CONTRACT TYPE</label><select id="builderContractType">
             <option value="DIGITOVER">Over 2</option><option value="OVER_CUSTOM">Over (custom barrier)</option><option value="CALL">Rise</option><option value="PUT">Fall</option><option value="DIGITEVEN">Even</option><option value="DIGITODD">Odd</option><option value="DIGITMATCH">Matches</option><option value="DIGITDIFF">Differs</option><option value="DIGITUNDER">Under</option>
           </select><div class="small" id="builderContractHelp">Over 2 · buy only after the last 3 digits are each 0, 1 or 2.</div></div>
-          <div class="builder-field"><label class="small" for="builderMarkets">MARKETS (SELECT ONE OR MORE)</label><select id="builderMarkets" multiple size="5" aria-describedby="builderMarketHelp"></select><div class="small" id="builderMarketHelp">Choose one or more live Synthetic Indices.</div></div>
+          <div class="builder-field"><label class="small" for="builderMarkets">MARKETS (SELECT ONE OR MORE)</label><select id="builderMarkets" aria-describedby="builderMarketHelp"><option value="">Select a market</option></select><div class="small" id="builderMarketHelp">Choose one or more live Synthetic Indices.</div></div>
         </div>
       </div>
       <div class="bb-block-card">
@@ -517,10 +529,10 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
         <div class="builder-fields">
           <div class="builder-field"><label class="small" for="builderStake">STAKE PER TRADE (USD)</label><input id="builderStake" type="number" min="0.35" max="10" step="0.01" value="0.50"></div>
           <div class="builder-field"><label class="small" for="builderDuration">CONTRACT DURATION</label><div class="bb-inline"><input id="builderDuration" type="number" min="1" max="10" step="1" value="1"><select id="builderDurationUnit" aria-label="Duration unit"><option value="t">Ticks</option><option value="m">Minutes</option></select></div><div class="small" id="builderDurationHelp">Digit contracts use ticks. Rise/Fall use minutes.</div></div>
-          <div class="builder-field" id="builderBarrierField"><label class="small" for="builderBarrier">DIGIT BARRIER / PREDICTION</label><input id="builderBarrier" type="number" min="0" max="9" step="1" value="2"><div class="small">Used by Over, Under, Matches and Differs.</div></div>
-          <div class="builder-field"><label class="small" for="builderLookback">ENTRY CHECK LOOKBACK</label><input id="builderLookback" type="number" min="1" max="10" step="1" value="3"><div class="small">Number of recent digits checked.</div></div>
+          <div class="builder-field" id="builderBarrierField"><label class="small" for="builderBarrier">DIGIT BARRIER / PREDICTION</label><select id="builderBarrier" aria-label="Digit barrier"><option value="0">0</option><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select><div class="small">Used by Over, Under, Matches and Differs.</div></div>
+          <div class="builder-field"><label class="small" for="builderLookback">ENTRY CHECK LOOKBACK</label><select id="builderLookback" aria-label="Entry check lookback"><option value="1">1 digit</option><option value="2">2 digits</option><option value="3" selected>3 digits</option><option value="4">4 digits</option><option value="5">5 digits</option><option value="6">6 digits</option><option value="7">7 digits</option><option value="8">8 digits</option><option value="9">9 digits</option><option value="10">10 digits</option></select><div class="small">Number of recent digits checked.</div></div>
           <div class="builder-field"><label class="small" for="builderMaxTrades">MAXIMUM TRADES PER RUN</label><input id="builderMaxTrades" type="number" min="1" max="50" step="1" value="10"></div>
-          <div class="builder-field"><label class="small" for="builderPreset">ENTRY STRATEGY RULE</label><input id="builderPreset" value="Last 3 digits are each ≤ 2"></div>
+          <div class="builder-field"><label class="small" for="builderPreset">ENTRY STRATEGY RULE</label><input id="builderPreset" value="Last 3 digits are each ≤ 2" readonly></div>
         </div>
       </div>
       <div class="bb-block-card">
@@ -2546,25 +2558,28 @@ state.pendingBuyAccountId = el("accountSelect").value;
   function populateBuilderMarkets(preferred) {
     const select = el("builderMarkets");
     if (!select) return;
-    const wanted = new Set((Array.isArray(preferred) && preferred.length ? preferred : [state.selected || "R_100"]).map(x => String(x)));
+    const requested = Array.isArray(preferred) && preferred.length ? String(preferred[0]) : "";
+    const wanted = requested || state.selected || "R_100";
     const available = Array.isArray(state.markets) ? state.markets : [];
-    select.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Select a Synthetic Index";
+    select.replaceChildren(placeholder);
     available.forEach(market => {
       const symbol = String(market.underlying_symbol || "");
       if (!symbol) return;
       const option = document.createElement("option");
       option.value = symbol;
       option.textContent = (market.underlying_symbol_name || symbol) + " (" + symbol + ")";
-      option.selected = wanted.has(symbol);
       select.appendChild(option);
     });
-    if (!select.options.length) {
+    if (![...select.options].some(option => option.value === wanted)) {
       const option = document.createElement("option");
-      option.value = state.selected || "R_100";
-      option.textContent = (state.selected || "R_100") + " · connect to load markets";
-      option.selected = true;
+      option.value = wanted;
+      option.textContent = wanted + " · selected market";
       select.appendChild(option);
     }
+    select.value = wanted;
   }
   function selectedBuilderMarkets() {
     const select = el("builderMarkets");
