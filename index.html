@@ -2949,15 +2949,15 @@ state.pendingBuyAccountId = el("accountSelect").value;
     saveTradeJournal(accountId);
     el("matchBotMessage").textContent="Match Bot transaction history and totals reset. Other transactions were kept.";
   });
-  el("matchBotRun").addEventListener("click",()=>{
+  el("matchBotRun")?.addEventListener("click",()=>{
     refreshMatchBotMarkets();
     const market=el("matchBotMarket").value,stake=Number(el("matchBotStake").value),frequencyWindow=Number(el("matchBotFrequencyWindow").value),minFrequency=Number(el("matchBotMinFrequency").value),maxTrades=Number(el("matchBotMaxTrades").value),takeProfit=Number(el("matchBotTakeProfit").value),stopLoss=Number(el("matchBotStopLoss").value),lossWarning=Number(el("matchBotLossWarning").value);
     if(!market||!Number.isFinite(stake)||stake<0.35||stake>10||!Number.isInteger(frequencyWindow)||frequencyWindow<30||frequencyWindow>100||frequencyWindow%10!==0||!Number.isInteger(minFrequency)||minFrequency<4||minFrequency>30||!Number.isInteger(maxTrades)||maxTrades<1||maxTrades>50||!Number.isFinite(takeProfit)||takeProfit<0||takeProfit>10000||!Number.isFinite(stopLoss)||stopLoss<0||stopLoss>10000||!Number.isInteger(lossWarning)||lossWarning<1||lossWarning>20){el("matchBotMessage").textContent="Check settings: stake $0.35–$10; sample 30–100 by 10; appearances 4–30; trade alert 1–50; warnings within allowed limits.";return;}
     const config={id:"match-bot-live-"+Date.now(),name:"Cooper Match Bot",markets:[market],market,strategyType:"MATCH_FREQUENCY",contractType:"DIGITMATCH",contractLabel:"Cooper Match Bot · Frequency + Confirmation",frequencyWindow,minFrequency,lookback:1,duration:1,durationUnit:"t",stake,takeProfit,stopLoss,lossWarning,maxTrades,riskMode:"warning_only"};
-    if(startBotEngine(config)){el("matchBotMessage").textContent="Running · collecting the "+frequencyWindow+"-tick frequency sample.";document.getElementById("cooper-match-bot").scrollIntoView({behavior:"smooth",block:"start"});}else el("matchBotMessage").textContent=el("matchBotStatus").textContent;
+    if(startBotEngine(config)){el("matchBotMessage").textContent="Running · collecting the "+frequencyWindow+"-tick frequency sample.";document.getElementById("cooper-match-bot")?.scrollIntoView({behavior:"smooth",block:"start"});}else el("matchBotMessage").textContent=el("matchBotStatus").textContent;
   });
-  el("matchBotPause").addEventListener("click",()=>{if(String(state.botEngine.config?.id||"").startsWith("match-bot-live-"))pauseBotEngine();});
-  el("matchBotStop").addEventListener("click",()=>{if(String(state.botEngine.config?.id||"").startsWith("match-bot-live-"))stopBotEngine();});
+  el("matchBotPause")?.addEventListener("click",()=>{if(String(state.botEngine.config?.id||"").startsWith("match-bot-live-"))pauseBotEngine();});
+  el("matchBotStop")?.addEventListener("click",()=>{if(String(state.botEngine.config?.id||"").startsWith("match-bot-live-"))stopBotEngine();});
   refreshMatchBotMarkets();
   el("builderStopBot").addEventListener("click", stopBotEngine);
   el("builderContractType").addEventListener("change", () => {
