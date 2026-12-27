@@ -144,6 +144,86 @@ footer{margin-left:0}
 @media(max-width:800px){.builder-layout{grid-template-columns:1fr}}
 @media(max-width:560px){.builder-fields,.builder-rules{grid-template-columns:1fr}}
 
+
+/* CoopSite dashboard visual refresh — based on the supplied reference */
+:root{--bg:#020b19;--panel:#08182a;--panel2:#0b2035;--line:#19334d;--text:#edf7ff;--muted:#91a8bf;--gold:#22d3df;--blue:#39b9ff;--green:#35e0b0}
+body{background:radial-gradient(ellipse at 50% 58%,rgba(0,105,160,.15),transparent 45%),linear-gradient(180deg,#020a17 0%,#031329 58%,#020916 100%);color:var(--text)}
+body:after{content:"";position:fixed;z-index:-1;left:-15%;right:-15%;bottom:-25vh;height:65vh;pointer-events:none;background-image:linear-gradient(rgba(17,155,226,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(17,155,226,.18) 1px,transparent 1px);background-size:54px 42px;transform:perspective(330px) rotateX(58deg);transform-origin:bottom;mask-image:linear-gradient(to top,black,transparent 88%)}
+.topbar{height:56px;background:#050d19;border-bottom:1px solid #17334d;padding:0 4%;box-shadow:0 5px 24px #0005}
+.brand{font-size:19px;letter-spacing:1.8px}.brand span{color:#28d7e6}
+.status{color:#a5bdd0}
+.app-shell{display:block;min-height:calc(100vh - 56px)}
+.sidebar{position:sticky;top:56px;z-index:8;height:52px;width:100%;padding:0 3%;background:#071525;border-right:0;border-bottom:1px solid #17334d;display:flex;flex-direction:row;align-items:center;gap:5px;overflow-x:auto;scrollbar-width:none}
+.sidebar::-webkit-scrollbar{display:none}
+.nav-label,.sidebar-note{display:none}
+.nav-link{height:100%;white-space:nowrap;border-radius:0;padding:0 17px;color:#b5c8d9;font-size:12px;border-bottom:2px solid transparent}
+.nav-link:hover,.nav-link.active{background:#10283c;border:0;border-bottom:2px solid #20d4e2;color:#fff}
+.nav-link.active:before{display:none}
+.nav-icon{color:#22d3df}
+.workspace{min-width:0}
+main{max-width:1180px;padding:24px clamp(14px,3vw,38px) 58px}
+#overview{justify-content:center;text-align:center;position:relative;margin:0 auto 8px;min-height:220px;flex-direction:column;gap:12px}
+#overview .eyebrow{color:#89a8c2;letter-spacing:3px;font-size:10px}
+#overview h1{font-size:clamp(25px,4vw,36px);color:#57ddec;margin:12px 0;text-shadow:0 0 25px #19cce455}
+#overview .sub{font-size:13px;color:#91a8bf}
+#connectBtn{position:absolute;right:0;top:10px;background:#0c2238;border-color:#1e536e;color:#57ddec}
+#overview+.grid{display:none}
+.dashboard-launch{margin-top:2px}
+.welcome-panel{text-align:center;padding:8px 0 34px}
+.welcome-kicker{font-size:10px;font-weight:800;letter-spacing:2.5px;color:#9ab1c7}
+.welcome-dot{display:inline-block;width:7px;height:7px;background:#49e1c2;border-radius:50%;margin-right:8px;box-shadow:0 0 12px #49e1c2}
+.welcome-panel h2{font-size:clamp(25px,4vw,34px);color:#5bddec;margin:27px 0 17px;letter-spacing:-.8px;text-shadow:0 0 24px #1fc7db45}
+.welcome-rule{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 auto 17px}
+.welcome-rule:before,.welcome-rule:after{content:"";width:75px;height:1px;background:linear-gradient(90deg,transparent,#28536a)}
+.welcome-rule:after{transform:rotate(180deg)}
+.welcome-rule span{width:6px;height:6px;border:1px solid #45d4df;transform:rotate(45deg)}
+.welcome-panel p{color:#91a8bf;font-size:14px;font-style:italic;margin:0}
+.dashboard-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.launch-card{position:relative;min-height:190px;padding:23px 22px 18px;background:linear-gradient(145deg,rgba(15,39,62,.96),rgba(5,17,32,.98));border:1px solid #24445f;border-radius:17px;box-shadow:0 10px 28px #0005,inset 0 1px 0 #ffffff0c;overflow:hidden}
+.launch-card:before{content:"";position:absolute;inset:0 auto auto 0;width:100%;height:2px;background:linear-gradient(90deg,transparent,#3ca9f2,transparent);opacity:.7}
+.launch-card:hover{border-color:#35cfe2;transform:translateY(-3px);box-shadow:0 12px 32px #00bfe51b}
+.tile-number{display:inline-flex;border:1px solid #29445d;border-radius:5px;padding:4px 7px;color:#a9bfd1;font-size:10px;font-weight:bold;letter-spacing:1px}
+.tile-icon{position:absolute;right:22px;top:19px;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:29px;color:#5bbcff;background:#0b2942;border:1px solid #28547a;box-shadow:0 0 0 5px #102a414d,0 0 22px #219ff333}
+.launch-library .tile-icon{color:#f1d85b;border-color:#756b2e;background:#302b12;box-shadow:0 0 0 5px #49401a44,0 0 22px #e4c83a22}
+.launch-speed .tile-icon{color:#22dce5;border-color:#187b8b;background:#07303b;box-shadow:0 0 0 5px #0b465044,0 0 22px #1ed8e633}
+.launch-manual .tile-icon{color:#c2a0ff;border-color:#624c8d;background:#241d3d;box-shadow:0 0 0 5px #38285a55,0 0 22px #a27bff33}
+.launch-card h3{font-size:17px;margin:23px 0 7px}
+.launch-card p{font-size:12px;color:#9db1c5;line-height:1.55;max-width:90%}
+.launch-card .tag{display:flex;justify-content:space-between;align-items:center;margin-top:17px;padding-top:13px;border-top:1px solid #20384d;color:#55b9f4;font-size:10px;letter-spacing:1px}
+.launch-card .tag b{font-size:17px;font-weight:400;border:1px solid #31506d;border-radius:50%;width:27px;height:27px;display:grid;place-items:center}
+.launch-library .tag{color:#e9d24c}.launch-speed .tag{color:#31d7df}.launch-manual .tag{color:#bd9bff}
+.dashboard-lower{grid-template-columns:1.4fr 1fr;gap:14px;margin-top:16px}
+.card{background:linear-gradient(145deg,#0c1d30,#081525);border-color:#203b55;border-radius:14px}
+.dashboard-welcome h3{font-size:16px}
+.dashboard-safety .metric{color:#42dfb3}
+.section-head h2{color:#e6f5ff}
+.btn{background:#0d2238;border-color:#29445d;color:#e8f5ff}
+.btn.primary{background:#17b9cb;border-color:#17b9cb;color:#03121d}
+.search,.builder-field input,.builder-field select{background:#061321;border-color:#25415a;color:#edf7ff}
+.market-row.active{background:#0c2a40;border-color:#1b7187}
+.price{color:#5bddec}
+.notice{background:#1b1b14;border-color:#62562b;color:#eadb9e}
+footer{color:#8199b0}
+@media(min-width:901px){.sidebar{justify-content:center}.nav-link{padding:0 20px}}
+@media(max-width:600px){
+ main{padding:18px 13px 45px}
+ .topbar{height:52px}
+ .sidebar{top:52px;height:49px;padding:0 7px}
+ .nav-link{padding:0 13px;font-size:11px}
+ #overview{min-height:174px;padding-top:8px}
+ #connectBtn{position:static;width:auto;min-width:170px;margin-top:4px}
+ .welcome-panel{padding:5px 0 25px}
+ .welcome-panel h2{margin:22px 0 15px}
+ .dashboard-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .launch-card{min-height:180px;padding:15px 13px 13px;border-radius:14px}
+ .tile-icon{width:44px;height:44px;right:13px;top:13px;font-size:23px}
+ .launch-card h3{font-size:14px;margin:23px 0 6px}
+ .launch-card p{font-size:11px;max-width:100%}
+ .launch-card .tag{font-size:8px;letter-spacing:.6px;margin-top:12px;padding-top:10px}
+ .launch-card .tag b{width:23px;height:23px;font-size:14px}
+ .dashboard-lower{grid-template-columns:1fr}
+}
+
 </style>
 </head>
 <body>
@@ -154,20 +234,13 @@ footer{margin-left:0}
 
 <div class="app-shell">
   <aside class="sidebar" aria-label="Main navigation">
-    <div class="nav-label">WORKSPACE</div>
     <a class="nav-link active" href="#overview"><span class="nav-icon">⌂</span>Dashboard</a>
-    <a class="nav-link" href="#markets"><span class="nav-icon">⌁</span>Charts &amp; Markets</a>
-    <a class="nav-link" href="#scanner"><span class="nav-icon">⌕</span>Market Scanner</a>
-    <a class="nav-link" href="#account"><span class="nav-icon">◉</span>Trading Account</a>
-    <div class="nav-label">TRADING</div>
-    <a class="nav-link" href="#demo-ticket"><span class="nav-icon">↗</span>Manual Demo Trade</a>
-    <a class="nav-link" href="#bot-builder"><span class="nav-icon">▧</span>Bot Builder</a>
-    <a class="nav-link" href="#automation"><span class="nav-icon">⚙</span>Strategy Monitor</a>
-    <a class="nav-link" href="#journal"><span class="nav-icon">▤</span>Transactions</a>
-    <div class="nav-label">MORE</div>
-    <a class="nav-link" href="#analyzer"><span class="nav-icon">◫</span>Technical Analysis</a>
-    <a class="nav-link" href="#tools"><span class="nav-icon">▦</span>Trading Modules</a>
-    <div class="sidebar-note">COOPSITE WORKSPACE<br><span style="color:var(--gold)">Demo-first mode</span><br>Manual demo purchases require confirmation. Strategy monitor is paper-only. Real-money trading remains disabled.</div>
+    <a class="nav-link" href="#bot-builder"><span class="nav-icon">⚙</span>Bot Builder</a>
+    <a class="nav-link" href="#automation"><span class="nav-icon">☁</span>Cloud Trader</a>
+    <a class="nav-link" href="#tools"><span class="nav-icon">♧</span>Free Bots</a>
+    <a class="nav-link" href="#markets"><span class="nav-icon">⌁</span>Markets</a>
+    <a class="nav-link" href="#scanner"><span class="nav-icon">⌕</span>Scanner</a>
+    <a class="nav-link" href="#journal"><span class="nav-icon">▤</span>Journal</a>
   </aside>
   <div class="workspace">
 <main>
@@ -200,18 +273,33 @@ footer{margin-left:0}
   </section>
 
   <section class="section dashboard-launch" id="dashboard-home">
-    <div class="section-head"><h2>Quick access</h2><span class="small">Your trading workspace</span></div>
+    <div class="welcome-panel">
+      <div class="welcome-kicker"><span class="welcome-dot"></span> COOPSITE / YOUR TRADING WORKSPACE</div>
+      <h2>Welcome back, Cooper</h2>
+      <div class="welcome-rule"><span></span></div>
+      <p>“Trade with patience. Let the setup come to you.”</p>
+    </div>
     <div class="grid dashboard-tiles">
-      <a class="card launch-card" href="#markets"><span class="launch-icon">⌁</span><h3>Charts &amp; Live Markets</h3><p>Choose a Synthetic Index and follow its live price and tick history.</p><span class="tag">LIVE MARKET FEED</span></a>
-      <a class="card launch-card" href="#scanner"><span class="launch-icon">⌕</span><h3>Market Scanner</h3><p>Compare available markets using the current indicator scan.</p><span class="tag">ANALYSIS</span></a>
-      <a class="card launch-card" href="#analyzer"><span class="launch-icon">◫</span><h3>Technical Analysis</h3><p>Review EMA, RSI, MACD, Bollinger and completed-candle checks.</p><span class="tag">LIVE ANALYSIS</span></a>
-      <a class="card launch-card" href="#demo-ticket"><span class="launch-icon">↗</span><h3>Manual Demo Trade</h3><p>Request a quote and confirm each trade using virtual demo funds.</p><span class="tag">MANUAL · DEMO ONLY</span></a>
-      <a class="card launch-card" href="#automation"><span class="launch-icon">⚙</span><h3>Strategy Monitor</h3><p>Observe completed 1-minute setups in paper mode without placing orders.</p><span class="tag">PAPER MODE</span></a>
-      <a class="card launch-card" href="#journal"><span class="launch-icon">▤</span><h3>Transactions &amp; Journal</h3><p>Review recorded demo contracts, results and profit or loss.</p><span class="tag">TRADE HISTORY</span></a>
+      <a class="card launch-card launch-load" href="#bot-builder">
+        <span class="tile-number">01</span><span class="tile-icon">⌘</span>
+        <h3>Load Bot</h3><p>Open and configure your saved trading strategies.</p><span class="tag">CHOOSE A BOT <b>↗</b></span>
+      </a>
+      <a class="card launch-card launch-library" href="#bot-builder">
+        <span class="tile-number">02</span><span class="tile-icon">◇</span>
+        <h3>Strategy Library</h3><p>Build, save and manage your trading setups.</p><span class="tag">EXPLORE STRATEGIES <b>↗</b></span>
+      </a>
+      <a class="card launch-card launch-speed" href="#automation">
+        <span class="tile-number">03</span><span class="tile-icon">◴</span>
+        <h3>Speed Bot</h3><p>Open the strategy monitor and follow live setup conditions.</p><span class="tag">LAUNCH MONITOR <b>↗</b></span>
+      </a>
+      <a class="card launch-card launch-manual" href="#demo-ticket">
+        <span class="tile-number">04</span><span class="tile-icon">☷</span>
+        <h3>Manual Trading</h3><p>Choose a market and place a confirmed demo trade.</p><span class="tag">START MANUAL TRADING <b>↗</b></span>
+      </a>
     </div>
     <div class="dashboard-lower">
-      <div class="card dashboard-welcome"><div class="eyebrow">COOPSITE OVERVIEW</div><h3>One workspace for market analysis and demo trading.</h3><p class="sub">Start by connecting Deriv, selecting a demo account and choosing a Synthetic Index. Your current market feed and analysis tools remain available while we build out the next workspace modules.</p><a class="text-link" href="#account">Set up trading account →</a></div>
-      <div class="card dashboard-safety"><div class="small">EXECUTION STATUS</div><div class="metric">DEMO ONLY</div><p class="sub">Every manual purchase requires confirmation. The strategy monitor does not send orders. Real-money purchases and unattended automation are disabled.</p></div>
+      <div class="card dashboard-welcome"><div class="eyebrow">YOUR WORKSPACE</div><h3>Everything you need to analyse and practise.</h3><p class="sub">Connect Deriv, select a demo account, then open a market, strategy or trade ticket. Your market feeds, analysis, transaction history and journal remain available below.</p><a class="text-link" href="#account">Connect your Deriv account →</a></div>
+      <div class="card dashboard-safety"><div class="small">EXECUTION STATUS</div><div class="metric">DEMO ONLY</div><p class="sub">Manual purchases require confirmation. Strategy monitoring remains paper-only; real-money trading is disabled.</p></div>
     </div>
   </section>
 
