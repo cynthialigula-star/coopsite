@@ -2708,6 +2708,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
     if (state.ws) state.ws.close(1000, "Page closed");
   });
 
+  window.CoopSite = { state, startBotEngine, pauseBotEngine, stopBotEngine, quoteLastDigit, populateBulkMarketSelect, updateBotEngineUi };
   connect();
 })();
 </script>
@@ -2749,6 +2750,8 @@ state.pendingBuyAccountId = el("accountSelect").value;
 (() => {
 "use strict";
 const $=id=>document.getElementById(id);
+const coopApi=window.CoopSite;const state=coopApi?.state;const startBotEngine=coopApi?.startBotEngine;const pauseBotEngine=coopApi?.pauseBotEngine;const stopBotEngine=coopApi?.stopBotEngine;const quoteLastDigit=coopApi?.quoteLastDigit;const populateBulkMarketSelect=coopApi?.populateBulkMarketSelect;
+if(!state||!startBotEngine||!pauseBotEngine||!stopBotEngine||!quoteLastDigit||!populateBulkMarketSelect){console.error("CoopSite engine bridge unavailable; automated controls are disabled.");return;}
 const main=document.querySelector("main"), nav=document.querySelector(".sidebar");
 if(!main||!nav)return;
 const auth=document.createElement("div");
