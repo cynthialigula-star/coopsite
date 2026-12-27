@@ -1213,7 +1213,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     b.pendingMarket=market||c.market;
     const request={proposal:1,amount:c.stake,basis:"stake",contract_type:direction,currency:c.currency,duration:c.duration,duration_unit:c.durationUnit,underlying_symbol:b.pendingMarket,req_id:reqId};
     if(digit)request.barrier=String(c.barrier??2);
-    try{ws.send(JSON.stringify(request));}catch(error){b.proposalRequestId=null;b.phase="monitoring";b.status="Quote request failed: "+error.message;updateBotEngineUi();}
+    try{ws.send(JSON.stringify(request));}catch(error){b.proposalRequestId=null;b.paused=true;b.phase="monitoring";b.status="Quote request failed: "+error.message+" · paused; check connection before resuming";updateBotEngineUi();}
   }
   function handleBotProposal(message,accountId) {
     const b=state.botEngine;if(!b.proposalRequestId||message.req_id!==b.proposalRequestId)return false;
@@ -1221,7 +1221,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     if(!b.running||b.paused){b.phase="monitoring";b.status="Bot paused before quote completed";updateBotEngineUi();return true;}
     const p=message.proposal||{},ask=Number(p.ask_price),ws=state.accountWs;
     if(!p.id||!Number.isFinite(ask)||ask<=0||!ws||ws.readyState!==WebSocket.OPEN||!botAccountReady()){
-      b.phase="monitoring";b.status="Deriv returned an invalid quote or demo connection changed";updateBotEngineUi();return true;
+      b.paused=true;b.phase="monitoring";b.status="Deriv returned an invalid quote or demo connection changed · paused for review";updateBotEngineUi();return true;
     }
     const buyReq=++state.requestId+8000;b.buyRequestId=buyReq;b.phase="buying";b.status="Sending one demo purchase · "+b.config.market;
     state.pendingBuyAccountId=accountId;state.pendingJournalEntry={time:Date.now(),market:b.pendingMarket||b.config.market,direction:b.config.name+" · "+(p.contract_type||b.config.contractType),stake:b.config.stake,currency:p.currency||b.config.currency,entryPrice:p.spot!=null?String(p.spot):null,exitPrice:null,botId:b.config.id,botName:b.config.name};
@@ -1940,7 +1940,7 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.error) {
-          if (selectedType === "demo" && message.req_id === state.botEngine.proposalRequestId) { clearTimeout(state.botEngine.proposalTimer);state.botEngine.proposalTimer=null;state.botEngine.proposalRequestId=null; state.botEngine.phase="monitoring"; state.botEngine.status="Deriv quote rejected: "+(message.error.message||"unknown error"); updateBotEngineUi(); return; }
+          if (selectedType === "demo" && message.req_id === state.botEngine.proposalRequestId) { clearTimeout(state.botEngine.proposalTimer);state.botEngine.proposalTimer=null;state.botEngine.proposalRequestId=null; state.botEngine.paused=true;state.botEngine.phase="monitoring"; state.botEngine.status="Deriv quote rejected: "+(message.error.message||"unknown error")+" · paused; check market and settings before resuming"; updateBotEngineUi(); return; }
           if (selectedType === "demo" && message.req_id === state.botEngine.buyRequestId) handleBotBuyError(message);
           if (selectedType === "demo" && message.req_id === state.portfolioRequestId) {
             state.demoPortfolioReady = false;
