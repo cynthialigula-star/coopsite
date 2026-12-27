@@ -1316,14 +1316,14 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   function handleBotBuyResult(message) {
     const b=state.botEngine;if(!b.buyRequestId||message.req_id!==b.buyRequestId)return;
     clearTimeout(b.buyTimer);b.buyTimer=null;b.buyRequestId=null;
-    if(message.error){b.paused=true;b.phase="monitoring";b.status="Deriv rejected bot purchase: "+(message.error.message||"unknown error")+" · paused; review before resuming";updateBotEngineUi();return;}
+    if(message.error){state.tradeInFlight=false;state.buyRequestId=null;state.pendingJournalEntry=null;state.pendingBuyAccountId=null;b.buyRequestId=null;b.paused=true;b.phase="monitoring";b.status="Deriv rejected bot purchase: "+(message.error.message||"unknown error")+" · trade lock cleared; review the error and resume when ready";updateBotEngineUi();updateTicketReady();return;}
     const id=Number(message.buy?.contract_id);
     if(Number.isSafeInteger(id)&&id>0){b.contractId=id;b.phase="open";b.status="Demo contract #"+id+" open · waiting for settlement";updateBotEngineUi();}
     else {b.running=false;b.phase="unknown";b.status="Purchase response had no contract ID · verify Deriv statement before retrying";updateBotEngineUi();}
   }
   function handleBotBuyError(message) {
     const b=state.botEngine;if(!b.buyRequestId||message.req_id!==b.buyRequestId)return;
-    clearTimeout(b.buyTimer);b.buyTimer=null;b.buyRequestId=null;state.pendingJournalEntry=null;state.pendingBuyAccountId=null;b.paused=true;b.phase="monitoring";b.status="Demo purchase rejected: "+(message.error?.message||"unknown error")+" · paused; review before resuming";updateBotEngineUi();
+    clearTimeout(b.buyTimer);b.buyTimer=null;b.buyRequestId=null;state.buyRequestId=null;state.tradeInFlight=false;state.pendingJournalEntry=null;state.pendingBuyAccountId=null;b.paused=true;b.phase="monitoring";b.status="Demo purchase rejected: "+(message.error?.message||"unknown error")+" · trade lock cleared; review the error and resume when ready";updateBotEngineUi();updateTicketReady();
   }
   function handleBotSettlement(entry,profit) {
     const b=state.botEngine;if(!entry?.botId||!b.config||entry.botId!==b.config.id)return;
@@ -2029,7 +2029,7 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.error) {
           if (selectedType === "demo" && message.req_id === state.botEngine.proposalRequestId) { const bot=state.botEngine;clearTimeout(bot.proposalTimer);bot.proposalTimer=null;bot.proposalRequestId=null;if(bot.pendingSignalKey)bot.marketSignalKeys.delete(bot.pendingMarket);bot.pendingSignalKey=null;bot.paused=true;bot.phase="monitoring";bot.status="Deriv rejected the quote: "+(message.error.message||"unknown error")+" · paused to protect the assigned rules";updateBotEngineUi();return; }
-          if (selectedType === "demo" && message.req_id === state.botEngine.buyRequestId) handleBotBuyError(message);
+          if (selectedType === "demo" && message.req_id === state.botEngine.buyRequestId) { handleBotBuyError(message); return; }
           if (selectedType === "demo" && message.req_id === state.portfolioRequestId) {
             state.demoPortfolioReady = false;
             el("tradeStatus").textContent = "Could not verify existing open positions. Demo purchases remain locked. Tap Reload accounts to retry.";
