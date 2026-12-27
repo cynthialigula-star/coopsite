@@ -170,8 +170,8 @@ export default async function handler(req, res) {
       }
       const body = await readBody(req);
       const accountId = String(body.account_id || "").trim();
-      if (!/^DOT[A-Z0-9]+$/.test(accountId)) {
-        return sendJson(res, 400, { error: "Choose a valid demo Options account." });
+      if (!/^[A-Z0-9_-]{4,64}$/i.test(accountId)) {
+        return sendJson(res, 400, { error: "Choose a valid Deriv Options account." });
       }
       const accountResponse = await fetch("https://api.derivws.com/trading/v1/options/accounts", {
         headers: { "Authorization": `Bearer ${session.accessToken}`, "Accept": "application/json" },
