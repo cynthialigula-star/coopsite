@@ -1225,7 +1225,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     state.pendingBuyAccountId=accountId;state.pendingJournalEntry={time:Date.now(),market:b.pendingMarket||b.config.market,direction:b.config.name+" · "+(p.contract_type||b.config.contractType),stake:b.config.stake,currency:p.currency||b.config.currency,entryPrice:p.spot!=null?String(p.spot):null,exitPrice:null,botId:b.config.id,botName:b.config.name};
     state.tradeInFlight=true;state.buyRequestId=buyReq;updateBotEngineUi();
     try{ws.send(JSON.stringify({buy:p.id,price:ask,req_id:buyReq}));b.buyTimer=setTimeout(()=>{if(b.buyRequestId===buyReq){b.running=false;b.phase="unknown";b.status="Purchase status unknown · do not retry; verify Deriv open positions";updateBotEngineUi();}},12000);}
-    catch(error){state.buyRequestId=null;state.tradeInFlight=false;state.pendingJournalEntry=null;b.buyRequestId=null;b.phase="monitoring";b.status="Demo purchase send failed: "+error.message;updateBotEngineUi();}
+    catch(error){state.buyRequestId=null;state.tradeInFlight=false;state.pendingJournalEntry=null;state.pendingBuyAccountId=null;b.buyRequestId=null;b.phase="monitoring";b.status="Demo purchase send failed: "+error.message;updateBotEngineUi();}
     return true;
   }
   function handleBotBuyResult(message) {
@@ -1238,7 +1238,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   }
   function handleBotBuyError(message) {
     const b=state.botEngine;if(!b.buyRequestId||message.req_id!==b.buyRequestId)return;
-    clearTimeout(b.buyTimer);b.buyTimer=null;b.buyRequestId=null;b.paused=true;b.phase="monitoring";b.status="Demo purchase rejected: "+(message.error?.message||"unknown error")+" · paused; review before resuming";updateBotEngineUi();
+    clearTimeout(b.buyTimer);b.buyTimer=null;b.buyRequestId=null;state.pendingJournalEntry=null;state.pendingBuyAccountId=null;b.paused=true;b.phase="monitoring";b.status="Demo purchase rejected: "+(message.error?.message||"unknown error")+" · paused; review before resuming";updateBotEngineUi();
   }
   function handleBotSettlement(entry,profit) {
     const b=state.botEngine;if(!entry?.botId||!b.config||entry.botId!==b.config.id)return;
@@ -2029,6 +2029,7 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
           const contractId = Number(message.buy && message.buy.contract_id);
           if (!Number.isSafeInteger(contractId) || contractId <= 0) {
             state.tradeInFlight = false;
+            if(state.pendingJournalEntry?.botId){state.pendingJournalEntry=null;state.pendingBuyAccountId=null;}
             el("tradeStatus").textContent = "Deriv response did not include a valid contract ID. Check your Deriv account before retrying.";
             return;
           }
@@ -2066,6 +2067,7 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
             state.openContractIds.delete(contractId);
             state.activeContractId = state.openContractIds.size ? [...state.openContractIds][0] : null;
             state.tradeInFlight = state.openContractIds.size > 0;
+            if(!state.tradeInFlight)state.pendingBuyAccountId=null;
             el("tradeStatus").textContent = resultText + (state.tradeInFlight
               ? " · Other open positions remain; purchases are locked."
               : " · All tracked positions settled. You may request another quote.");
