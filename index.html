@@ -538,7 +538,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       <div id="savedStrategyCount" hidden>0 saved</div><div id="savedStrategyList" hidden></div>
     </div></div>
     <div class="bb-transactions card" id="builderTransactions"><div class="section-head"><h3>TRANSACTIONS</h3><button class="btn" id="resetBuilderStrategy" type="button">Reset</button></div>
-      <div class="bb-transaction-scroll"><table><thead><tr><th>TRADE</th><th>ENTRY / EXIT</th><th>STOP</th><th>BUY PRICE / P/L</th></tr></thead><tbody id="builderTransactionRows"><tr><td colspan="4" class="small">No transactions yet. Press Run to start.</td></tr></tbody></table></div>
+      <div class="bb-transaction-scroll"><table><thead><tr><th>TRADE</th><th>ENTRY / EXIT</th><th>STOP</th><th>BUY PRICE / P/L</th></tr></thead><tbody id="builderTransactionRows"><tr><td colspan="4" class="small">No transactions yet. Press Run to start.</td></tr></tbody><tfoot id="builderTransactionTotal"><tr><td colspan="3">TOTAL NET</td><td>$0.00</td></tr></tfoot></table></div>
     </div>
   </section>
 
@@ -1289,8 +1289,9 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     const b=state.botEngine,c=b.config,ws=state.accountWs;
     if(!b.running||b.paused||!botAccountReady()||!ws||ws.readyState!==WebSocket.OPEN)return;
     const digit=["DIGITOVER","DIGITUNDER","DIGITMATCH","DIGITDIFF"].includes(direction);
-    const reqId=++state.requestId+7000;b.proposalRequestId=reqId;b.phase="quoting";b.status="Qualifying signal · requesting Deriv demo quote";updateBotEngineUi();clearTimeout(b.proposalTimer);b.proposalTimer=setTimeout(()=>{if(b.proposalRequestId===reqId){b.proposalRequestId=null;b.phase="monitoring";b.status="Quote timed out · waiting for a new qualifying tick";updateBotEngineUi();}},12000);
-    b.pendingMarket=market||c.market;
+    const reqId=++state.requestId+7000;b.proposalRequestId=reqId;b.phase="quoting";b.status="Qualifying signal · requesting Deriv demo quote";updateBotEngineUi();clearTimeout(b.proposalTimer);
+    b.pendingMarket=market||c.market;b.pendingSignalKey=signalKey;
+    b.proposalTimer=setTimeout(()=>{if(b.proposalRequestId===reqId){b.proposalRequestId=null;b.phase="monitoring";if(b.pendingSignalKey)b.marketSignalKeys.delete(b.pendingMarket);b.pendingSignalKey=null;b.status="Quote timed out · same valid setup can be retried on the next live tick";updateBotEngineUi();}},12000);
     const request={proposal:1,amount:c.stake,basis:"stake",contract_type:direction,currency:c.currency,duration:c.duration,duration_unit:c.durationUnit,underlying_symbol:b.pendingMarket,req_id:reqId};
     if(digit)request.barrier=String(c.barrier??2);
     try{ws.send(JSON.stringify(request));}catch(error){b.proposalRequestId=null;b.paused=true;b.phase="monitoring";b.status="Quote request failed: "+error.message+" · paused; check connection before resuming";updateBotEngineUi();}
@@ -2025,7 +2026,7 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.error) {
-          if (selectedType === "demo" && message.req_id === state.botEngine.proposalRequestId) { clearTimeout(state.botEngine.proposalTimer);state.botEngine.proposalTimer=null;state.botEngine.proposalRequestId=null; state.botEngine.paused=true;state.botEngine.phase="monitoring"; state.botEngine.status="Deriv quote rejected: "+(message.error.message||"unknown error")+" · paused; check market and settings before resuming"; updateBotEngineUi(); return; }
+          if (selectedType === "demo" && message.req_id === state.botEngine.proposalRequestId) { const bot=state.botEngine;clearTimeout(bot.proposalTimer);bot.proposalTimer=null;bot.proposalRequestId=null;if(bot.pendingSignalKey)bot.marketSignalKeys.delete(bot.pendingMarket);bot.pendingSignalKey=null;bot.paused=true;bot.phase="monitoring";bot.status="Deriv rejected the quote: "+(message.error.message||"unknown error")+" · paused to protect the assigned rules";updateBotEngineUi();return; }
           if (selectedType === "demo" && message.req_id === state.botEngine.buyRequestId) handleBotBuyError(message);
           if (selectedType === "demo" && message.req_id === state.portfolioRequestId) {
             state.demoPortfolioReady = false;
@@ -2822,16 +2823,27 @@ state.pendingBuyAccountId = el("accountSelect").value;
     if(!target)return;
     const cutoff = Number(localStorage.getItem("coopsite-builder-transactions-cutoff-v1") || 0);
     const entries=(Array.isArray(state.journalEntries)?state.journalEntries:[]).filter(entry=>Number(entry.time||0)>cutoff);
+    const totalNode=el("builderTransactionTotal");
+    const settled=entries.filter(x=>x.profit!==null&&x.profit!==undefined&&x.profit!==""&&Number.isFinite(Number(x.profit)));
+    const net=Math.round(settled.reduce((sum,x)=>sum+Number(x.profit),0)*100)/100;
+    if(totalNode){
+      const label=net>0?"TOTAL PROFIT":net<0?"TOTAL LOSS":"TOTAL NET";
+      const amount=net<0?"-$"+Math.abs(net).toFixed(2):"$"+net.toFixed(2);
+      totalNode.innerHTML="<tr><td colspan='3'>"+label+"</td><td>"+amount+"</td></tr>";
+      totalNode.lastElementChild.lastElementChild.style.color=net>0?"#16a34a":net<0?"#dc2626":"inherit";
+    }
     if(!entries.length){target.innerHTML='<tr><td colspan="4" class="small">No transactions yet. Press Run to start.</td></tr>';return;}
     const safe=value=>journalSafeText(value==null||value===""?"—":String(value));
     target.replaceChildren(...entries.slice(0,100).map(x=>{
       const row=document.createElement("tr");
       const entryExit=(x.entryPrice??"—")+" / "+(x.exitPrice??"—");
       const stop=Number.isFinite(Number(x.stopLoss))&&x.stopLoss!==null?"$"+Number(x.stopLoss).toFixed(2):"—";
-      const pnl=Number.isFinite(Number(x.profit))&&x.profit!==null?((Number(x.profit)>=0?"+":"")+"$"+Number(x.profit).toFixed(2)):"Pending";
-      const buy="$"+Number(x.stake||0).toFixed(2)+" / "+pnl;
+      const hasProfit=x.profit!==null&&x.profit!==undefined&&x.profit!==""&&Number.isFinite(Number(x.profit));
+      const amount=hasProfit?((Number(x.profit)>=0?"+":"-")+"$"+Math.abs(Number(x.profit)).toFixed(2)):"Pending";
+      const outcome=!hasProfit?"PENDING":Number(x.profit)>0?"PROFIT":Number(x.profit)<0?"LOSS":"BREAK EVEN";
+      const buy="$"+Number(x.stake||0).toFixed(2)+" / "+amount+" · "+outcome;
       const trade=(x.market||"—")+" · "+(x.direction||"—");
-      [trade,entryExit,stop,buy].forEach(value=>{const cell=document.createElement("td");cell.style.cssText="padding:9px;border-bottom:1px solid var(--line)";cell.textContent=safe(value);row.appendChild(cell);});
+      [trade,entryExit,stop,buy].forEach((value,index)=>{const cell=document.createElement("td");cell.style.cssText="padding:9px;border-bottom:1px solid var(--line)";cell.textContent=safe(value);if(index===3&&hasProfit)cell.style.color=Number(x.profit)>0?"#16a34a":Number(x.profit)<0?"#dc2626":"inherit";row.appendChild(cell);});
       return row;
     }));
   };
