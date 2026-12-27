@@ -1163,7 +1163,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     return Number.isInteger(digit)?digit:null;
   }
   function botEntrySignal(symbol,quote,epoch) {
-    const b=state.botEngine,c=b.config;if(!c||!c.markets?.includes(symbol)return null;
+    const b=state.botEngine,c=b.config;if(!c||!c.markets?.includes(symbol))return null;
     const type=c.strategyType,ds=b.marketDigits.get(symbol)||[],digitKeys=b.marketDigitKeys.get(symbol)||[],n=c.lookback||3,barrier=c.barrier??2;
     if(!c.markets.includes(symbol))return null;
     if(type==="CALL"||type==="PUT"||type==="RISE_FALL"){
