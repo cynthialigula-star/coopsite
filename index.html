@@ -1251,7 +1251,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       return false;
     }
     b.running=true;b.paused=false;b.phase="monitoring";b.config={...config,id:String(config.id||("bot-"+Date.now())),name:String(config.name||"CoopSite Bot"),accountId:el("accountSelect").value,markets,market,strategyType:type,contractType,stake,barrier,lookback,duration:Number(config.duration||(type==="CALL"||type==="PUT"?1:1)),durationUnit:config.durationUnit||(type==="CALL"||type==="PUT"?"m":"t"),stopLoss,takeProfit,lossWarning,currency:(el("accountSelect").selectedOptions[0]?.textContent.match(/·\s*([A-Z]{3})\s*$/)||[])[1]||"USD"};
-    b.digits=[];b.digitKeys=[];b.lastTickKey=null;b.lastSignalKey=null;b.tickSequence=0;b.marketDigits=new Map();b.marketDigitKeys=new Map();b.marketLastTicks=new Map();b.marketSignalKeys=new Map();markets.forEach(m=>{b.marketDigits.set(m,[]);b.marketDigitKeys.set(m,[]);});b.pendingMarket=null;b.proposalRequestId=null;clearTimeout(b.proposalTimer);b.proposalTimer=null;b.buyRequestId=null;clearTimeout(b.buyTimer);b.buyTimer=null;b.contractId=null;b.trades=0;b.wins=0;b.losses=0;b.consecutiveLosses=0;b.net=0;b.maxTrades=maxTrades;b.status="Monitoring "+market+" · collecting entry data";
+    b.digits=[];b.digitKeys=[];b.lastTickKey=null;b.lastSignalKey=null;b.lastMatchSignal=null;b.tickSequence=0;b.marketDigits=new Map();b.marketDigitKeys=new Map();b.marketLastTicks=new Map();b.marketSignalKeys=new Map();markets.forEach(m=>{b.marketDigits.set(m,[]);b.marketDigitKeys.set(m,[]);});b.pendingMarket=null;b.proposalRequestId=null;clearTimeout(b.proposalTimer);b.proposalTimer=null;b.buyRequestId=null;clearTimeout(b.buyTimer);b.buyTimer=null;b.contractId=null;b.trades=0;b.wins=0;b.losses=0;b.consecutiveLosses=0;b.net=0;b.maxTrades=maxTrades;b.status="Monitoring "+market+" · collecting entry data";
     if(!markets.includes(state.selected))selectMarket(market);
     updateBotEngineUi();
     return true;
@@ -1299,13 +1299,25 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     } else if(type==="DIGITODD"){
       if(ds.length>=n&&ds.slice(-n).every(d=>d%2===0))return {key:symbol+":"+digitKeys.slice(-n).join("|"),direction:"DIGITODD"};
     } else if(type==="MATCH_FREQUENCY"){
-      const windowSize=Number(c.frequencyWindow||50),half=windowSize/2,minCount=Number(c.minFrequency||7);
-      if(ds.length<windowSize||windowSize%2!==0)return null;
-      const first=ds.slice(-windowSize,-half),second=ds.slice(-half),counts=a=>{const m=Array(10).fill(0);a.forEach(d=>m[d]++);return m;},a=counts(first),z=counts(second),all=counts(ds.slice(-windowSize));
+      // Conservative 3-window confirmation: the same unique leader must appear
+      // independently in all three chronological sections of the sample.
+      const windowSize=Number(c.frequencyWindow||50),minCount=Number(c.minFrequency||7);
+      if(ds.length<windowSize)return null;
+      const sample=ds.slice(-windowSize);
+      const counts=a=>{const m=Array(10).fill(0);a.forEach(d=>{if(Number.isInteger(d)&&d>=0&&d<=9)m[d]++;});return m;};
       const uniqueLeader=m=>{const max=Math.max(...m);const leaders=m.map((v,i)=>v===max?i:-1).filter(i=>i>=0);return leaders.length===1?leaders[0]:null;};
-      const leaderA=uniqueLeader(a),leaderB=uniqueLeader(z);
-      if(leaderA!==null&&leaderA===leaderB&&all[leaderA]>=minCount){
-        return {key:symbol+":"+leaderA+":"+digitKeys.slice(-windowSize).join("|"),direction:"DIGITMATCH",barrier:leaderA,frequency:all[leaderA]};
+      const segmentLeaders=[];
+      for(let part=0;part<3;part++){
+        const start=Math.floor(part*windowSize/3),end=Math.floor((part+1)*windowSize/3);
+        segmentLeaders.push(uniqueLeader(counts(sample.slice(start,end))));
+      }
+      const all=counts(sample),ranked=all.map((count,digit)=>({digit,count})).sort((x,y)=>y.count-x.count);
+      const leader=ranked[0].digit,frequency=ranked[0].count,runnerUp=ranked[1].count;
+      const requiredCount=Math.max(minCount,Math.ceil(windowSize*0.18));
+      const requiredGap=Math.max(2,Math.ceil(windowSize*0.04));
+      const recentCount=sample.slice(-Math.min(10,windowSize)).filter(d=>d===leader).length;
+      if(segmentLeaders.every(d=>d===leader)&&frequency>=requiredCount&&frequency-runnerUp>=requiredGap&&recentCount>=2){
+        return {key:symbol+":"+leader+":"+digitKeys.slice(-windowSize).join("|"),direction:"DIGITMATCH",barrier:leader,frequency,runnerUp,margin:frequency-runnerUp,windowSize,confirmation:"3/3 windows"};
       }
     } else if(type==="DIGITMATCH"){
       const matchesRule=c.entryRuleKey==="last_n_equal_barrier"?d=>d===barrier:d=>d!==barrier;
@@ -1338,6 +1350,11 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     if(!botAccountReady()){b.status="Paused automatically · demo connection or portfolio verification lost";b.paused=true;updateBotEngineUi();return;}
     if(state.tradeInFlight||state.activeContractId||state.openContractIds.size||b.proposalRequestId||b.buyRequestId)return;
     const signal=botEntrySignal(symbol,quote,epoch);
+    if(b.config.strategyType==="MATCH_FREQUENCY"&&signal){
+      b.lastMatchSignal=signal;
+      const node=el("matchBotSignal");
+      if(node)node.textContent="CONFIRMED ENTRY · Digit "+signal.barrier+" · "+signal.frequency+"/"+signal.windowSize+" appearances · +"+signal.margin+" over runner-up · "+signal.confirmation;
+    }
     if(!signal||signal.key===b.marketSignalKeys.get(symbol))return;
     b.marketSignalKeys.set(symbol,signal.key);
     if(signal.direction==="DIGITMATCH"&&Number.isInteger(signal.barrier))b.config.barrier=signal.barrier;
@@ -3118,7 +3135,7 @@ const addPage=(id,title,subtitle,content)=>{
 };
 addPage("free-bots","Free Bots","Independent strategy workspaces",
 '<div class="notice">Automated bots trade DEMO funds only. Select a Synthetic Index in Market Analyzer or choose markets in Bot Builder, connect a verified demo account, then start one bot. Only one position can be open at a time. Stop-loss and take-profit values are warning thresholds; they do not automatically close contracts or lock the bot. Keep this CoopSite tab open with internet access; browser bots pause if the page or demo connection stops.</div><div class="coop-control-row"><button class="btn" id="pauseAutomationBot" disabled>Pause bot</button><button class="btn" id="stopAutomationBot" disabled>Stop bot</button></div><div class="coop-bot-grid">'+
-'<article class="coop-bot-card"><h3>Cooper Match Bot</h3><p>Digit Matches · Frequency + Confirmation · Conservative</p><ul><li>Collects a rolling sample of live digits before considering any trade.</li><li>Chooses the most frequent digit only when it is the unique leader in both halves of the sample.</li><li>Requires a minimum frequency count and a fresh tick signal.</li><li>Frequency is descriptive, not predictive; no win is guaranteed.</li><li>One open contract at a time; no duplicate signal purchases.</li></ul><div class="coop-fields"><label>Frequency sample (ticks)<input id="matchSampleSize" class="search" type="number" min="30" max="100" step="10" value="50"></label><label>Minimum appearances<input id="matchMinFrequency" class="search" type="number" min="4" max="30" value="7"></label><label>Stake (USD)<input id="matchesStake" class="search" type="number" min="0.35" max="10" step="0.01" value="0.50"></label><label>Maximum trades<input id="matchMaxTrades" class="search" type="number" min="1" max="50" value="10"></label><label>Stop-loss warning (USD)<input id="matchesStop" class="search" type="number" min="0" max="10000" step="0.01" value="5"></label><label>Take-profit warning (USD)<input id="matchesTarget" class="search" type="number" min="0" max="10000" step="0.01" value="5"></label></div><div class="coop-status" id="matchBotStatus">Ready · DEMO only · waiting for 50 live ticks</div><div class="coop-control-row"><button class="btn" type="button" data-bot="matches">Save settings</button><button class="btn primary" type="button" id="startMatchesBot">Start Cooper Match Bot</button></div></article>'+
+'<article class="coop-bot-card"><h3>Cooper Match Bot</h3><p>Digit Matches · Frequency + Confirmation · Conservative</p><ul><li>Collects a rolling sample of live digits before considering any trade.</li><li>Chooses the most frequent digit only when it is the unique leader in both halves of the sample.</li><li>Requires a minimum frequency count and a fresh tick signal.</li><li>Frequency is descriptive, not predictive; no win is guaranteed.</li><li>One open contract at a time; no duplicate signal purchases.</li></ul><div class="coop-fields"><label>Frequency sample (ticks)<input id="matchSampleSize" class="search" type="number" min="30" max="100" step="10" value="50"></label><label>Minimum appearances<input id="matchMinFrequency" class="search" type="number" min="4" max="30" value="7"></label><label>Stake (USD)<input id="matchesStake" class="search" type="number" min="0.35" max="10" step="0.01" value="0.50"></label><label>Maximum trades<input id="matchMaxTrades" class="search" type="number" min="1" max="50" value="10"></label><label>Stop-loss warning (USD)<input id="matchesStop" class="search" type="number" min="0" max="10000" step="0.01" value="5"></label><label>Take-profit warning (USD)<input id="matchesTarget" class="search" type="number" min="0" max="10000" step="0.01" value="5"></label></div><div class="coop-status" id="matchBotStatus">Ready · DEMO only · waiting for 50 live ticks</div><div class="coop-status" id="matchBotSignal">Signal: WAIT · needs the same unique leader in 3 separate windows, a clear frequency gap and recent confirmation.</div><div class="coop-control-row"><button class="btn" type="button" data-bot="matches">Save settings</button><button class="btn primary" type="button" id="startMatchesBot">Start Cooper Match Bot</button></div></article>'+
 '<article class="coop-bot-card"><h3>Over 2 Bot</h3><p>Digit Over 2 · 1 tick</p><ul><li>Entry only when the last 3 consecutive digits are each 0, 1 or 2.</li><li>Prediction barrier fixed at 2.</li><li>One open contract at a time; ignore repeated tick windows.</li><li>Set stake and warning thresholds here; warnings do not close open contracts automatically.</li></ul><label class="small">Stake (USD) <input id="over2Stake" class="search" type="number" min="0.35" max="10" step="0.01" value="0.50"></label><label class="small">Stop-loss warning (USD) <input id="over2Stop" class="search" type="number" min="0" max="10000" step="0.01" value="5"></label><label class="small">Take-profit warning (USD) <input id="over2Target" class="search" type="number" min="0" max="10000" step="0.01" value="5"></label><div class="coop-status" id="over2BotStatus">Ready · last 3 digits must each be 0, 1 or 2</div><div class="coop-control-row"><button class="btn primary" type="button" id="startOver2Bot">Start Over 2 Bot</button><button class="btn" type="button" id="openBuilderOver2">Configure in Bot Builder</button></div></article>'+
 '<article class="coop-bot-card"><h3>Rise &amp; Fall Bot</h3><p>1-minute completed-candle trend/pullback strategy</p><ul><li>Rise: EMA20 above EMA50 and both rising.</li><li>Price pulls back toward EMA20; bullish candle closes back above EMA20.</li><li>RSI(14) above 50.</li><li>Fall uses the inverse conditions; wait when any condition is missing.</li></ul><label class="small">Stake (USD) <input id="riseFallStake" class="search" type="number" min="0.35" max="10" step="0.01" value="0.50"></label><label class="small">Stop-loss warning (USD) <input id="riseFallStop" class="search" type="number" min="0" max="10000" step="0.01" value="5"></label><label class="small">Take-profit warning (USD) <input id="riseFallTarget" class="search" type="number" min="0" max="10000" step="0.01" value="5"></label><div class="coop-status" id="riseFallBotStatus">Ready · 1-minute candle confirmation required</div><div class="coop-control-row"><button class="btn primary" type="button" id="startRiseFallBot">Start Rise &amp; Fall Bot</button><button class="btn" type="button" id="openAnalyzerRise">Open Market Analyzer</button></div></article></div>');
 addPage("bulk-trader","Bulk Trader","Signal-gated multi-order workspace",
