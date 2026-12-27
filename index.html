@@ -461,7 +461,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
         </div>
       </div>
       <div class="small" id="riskSummary" aria-live="polite" style="margin-top:8px">Stop loss: $2.00 · Target profit: $2.00 · 3 consecutive losses trigger a warning; trading remains available.</div>
-      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px"><div><label class="small" for="manualContractType">CONTRACT TYPE</label><select class="search" id="manualContractType"><option value="CALL">Rise</option><option value="PUT">Fall</option><option value="DIGITOVER">Over</option><option value="DIGITUNDER">Under</option><option value="DIGITMATCH">Matches</option><option value="DIGITDIFF">Differs</option><option value="DIGITEVEN">Even</option><option value="DIGITODD">Odd</option></select></div><div><label class="small" for="manualPrediction">BARRIER / PREDICTION DIGIT</label><input class="search" id="manualPrediction" type="number" min="0" max="9" step="1" value="2"></div></div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:15px"><button class="btn primary" id="quoteRiseBtn" type="button" disabled>Get selected contract quote</button><button class="btn" id="quoteFallBtn" type="button" disabled style="display:none">Get Fall quote</button></div>
+      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px"><div><label class="small" for="manualContractType">CONTRACT TYPE</label><select class="search" id="manualContractType"><option value="CALL">Rise</option><option value="PUT">Fall</option><option value="DIGITOVER">Over</option><option value="DIGITUNDER">Under</option><option value="DIGITMATCH">Matches (manual rule)</option><option value="MATCH_FREQUENCY">Cooper Match Bot · Frequency</option><option value="DIGITDIFF">Differs</option><option value="DIGITEVEN">Even</option><option value="DIGITODD">Odd</option></select></div><div><label class="small" for="manualPrediction">BARRIER / PREDICTION DIGIT</label><input class="search" id="manualPrediction" type="number" min="0" max="9" step="1" value="2"></div></div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:15px"><button class="btn primary" id="quoteRiseBtn" type="button" disabled>Get selected contract quote</button><button class="btn" id="quoteFallBtn" type="button" disabled style="display:none">Get Fall quote</button></div>
       <div class="card" style="margin-top:14px;background:#0b0e15">
         <div class="small">LATEST QUOTE</div>
         <div class="metric" id="quotePrice">—</div>
@@ -523,7 +523,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
         <div class="builder-field"><label class="small" for="builderStake">STAKE (USD)</label><input id="builderStake" type="number" min="0.35" max="10" step="0.01" value="0.50"></div>
         <div class="builder-field"><label class="small" for="builderDuration">DURATION</label><div class="bb-inline"><input id="builderDuration" type="number" min="1" max="10" step="1" value="1"><select id="builderDurationUnit" aria-label="Duration unit"><option value="t">Ticks</option><option value="m">Minutes</option></select></div><span id="builderDurationHelp" hidden>Digit contracts use ticks. Rise/Fall use minutes.</span></div>
         <div class="builder-field" id="builderBarrierField"><label class="small" for="builderBarrier">BARRIER</label><select id="builderBarrier" aria-label="Digit barrier"><option value="0">0</option><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select></div>
-        <div class="builder-field"><label class="small" for="builderLookback">LOOKBACK</label><select id="builderLookback" aria-label="Entry check lookback"><option value="1">1 digit</option><option value="2">2 digits</option><option value="3" selected>3 digits</option><option value="4">4 digits</option><option value="5">5 digits</option><option value="6">6 digits</option><option value="7">7 digits</option><option value="8">8 digits</option><option value="9">9 digits</option><option value="10">10 digits</option></select></div>
+        <div class="builder-field" id="builderFrequencyWindowField" style="display:none"><label class="small" for="builderFrequencyWindow">FREQUENCY SAMPLE (TICKS)</label><input id="builderFrequencyWindow" type="number" min="30" max="100" step="10" value="50"></div><div class="builder-field" id="builderMinFrequencyField" style="display:none"><label class="small" for="builderMinFrequency">MINIMUM APPEARANCES</label><input id="builderMinFrequency" type="number" min="4" max="30" step="1" value="7"></div><div class="builder-field"><label class="small" for="builderLookback">LOOKBACK</label><select id="builderLookback" aria-label="Entry check lookback"><option value="1">1 digit</option><option value="2">2 digits</option><option value="3" selected>3 digits</option><option value="4">4 digits</option><option value="5">5 digits</option><option value="6">6 digits</option><option value="7">7 digits</option><option value="8">8 digits</option><option value="9">9 digits</option><option value="10">10 digits</option></select></div>
         <div class="builder-field"><label class="small" for="builderMaxTrades">TRADE ALERT AT</label><input id="builderMaxTrades" type="number" min="1" max="50" step="1" value="10"></div>
         <div class="builder-field"><label class="small" for="builderTakeProfit">TAKE PROFIT (USD)</label><input id="builderTakeProfit" type="number" min="0" max="10000" step="0.01" value="5.00"></div>
         <div class="builder-field"><label class="small" for="builderStopLoss">STOP LOSS (USD)</label><input id="builderStopLoss" type="number" min="0" max="10000" step="0.01" value="5.00"></div>
@@ -533,13 +533,14 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       
       <div class="small" id="builderEntrySummary" aria-live="polite">Over 2: all last 3 digits must each be 0, 1 or 2.</div>
       <div class="bb-runbar"><div><b id="builderBotStatus">Idle · connect a verified DEMO account to run</b><small id="builderMessage" aria-live="polite">Ready.</small></div>
-        <div class="builder-actions"><button class="btn" id="saveBuilderStrategy" type="button">Save</button><button class="btn" id="builderPauseBot" type="button" disabled>Pause</button><button class="btn" id="builderStopBot" type="button" disabled>Stop</button><button class="btn primary" id="runBuilderStrategy" type="button">▶ Run</button></div>
+        <div class="builder-actions"><button class="btn" id="loadCooperMatchPreset" type="button">Load Cooper Match Bot</button><button class="btn" id="saveBuilderStrategy" type="button">Save</button><button class="btn" id="builderPauseBot" type="button" disabled>Pause</button><button class="btn" id="builderStopBot" type="button" disabled>Stop</button><button class="btn primary" id="runBuilderStrategy" type="button">▶ Run</button></div>
       </div>
       <div id="savedStrategyCount" hidden>0 saved</div><div id="savedStrategyList" hidden></div>
     </div></div>
     <div class="bb-transactions card" id="builderTransactions"><div class="section-head"><h3>TRANSACTIONS</h3><button class="btn" id="resetBuilderStrategy" type="button">Reset</button></div>
       <div class="bb-transaction-scroll"><table><thead><tr><th>TRADE</th><th>ENTRY / EXIT</th><th>STOP</th><th>BUY PRICE / P/L</th></tr></thead><tbody id="builderTransactionRows"><tr><td colspan="4" class="small">No transactions yet. Press Run to start.</td></tr></tbody><tfoot id="builderTransactionTotal"><tr><td colspan="3">TOTAL NET</td><td>$0.00</td></tr></tfoot></table></div>
     </div>
+    <div class="bb-transactions card" id="matchBotTransactions"><div class="section-head"><h3>COOPER MATCH BOT TRANSACTIONS</h3><span class="small">Separate trade history for this bot</span></div><div class="bb-transaction-scroll"><table><thead><tr><th>TIME / MARKET</th><th>DIGIT</th><th>STAKE</th><th>RESULT</th><th>STATUS</th></tr></thead><tbody id="matchBotTransactionRows"><tr><td colspan="5" class="small">No Match Bot trades yet. Load the bot and press Run.</td></tr></tbody><tfoot id="matchBotTransactionTotal"><tr><td colspan="5">TOTAL PROFIT $0.00 · TOTAL LOSS $0.00 · NET $0.00</td></tr></tfoot></table></div></div>
   </section>
 
   <section class="section" id="automation">
@@ -767,9 +768,10 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   function saveTradeJournal(accountId) {
     try { localStorage.setItem(journalStorageKey(accountId), JSON.stringify(state.journalEntries.slice(0, 500))); }
     catch { el("journalNote").textContent = "Browser storage is full or unavailable. This journal may not persist on this device."; }
-    renderTradeJournal(accountId);
+    renderTradeJournal(accountId);renderMatchBotTransactions();
   }
 
+  function renderMatchBotTransactions(){const body=el("matchBotTransactionRows"),foot=el("matchBotTransactionTotal");if(!body)return;const entries=(state.journalEntries||[]).filter(x=>String(x.botName||"").toLowerCase().includes("cooper match bot")).sort((a,b)=>Number(b.time||0)-Number(a.time||0));let profit=0,loss=0;entries.forEach(x=>{const n=Number(x.profit);if(Number.isFinite(n)){if(n>0)profit+=n;else if(n<0)loss+=Math.abs(n);}});const net=profit-loss;if(foot)foot.innerHTML="<tr><td colspan=\"5\">TOTAL PROFIT $"+profit.toFixed(2)+" · TOTAL LOSS $"+loss.toFixed(2)+" · NET "+(net<0?"-":"")+"$"+Math.abs(net).toFixed(2)+"</td></tr>";if(!entries.length){body.innerHTML="<tr><td colspan=\"5\" class=\"small\">No Match Bot trades yet. Load the bot and press Run.</td></tr>";return;}body.innerHTML=entries.slice(0,100).map(x=>{const n=Number(x.profit),has=Number.isFinite(n),result=has?((n>=0?"+":"-")+"$"+Math.abs(n).toFixed(2)):"Pending";const dt=new Date(Number(x.time||Date.now())).toLocaleString();return "<tr><td>"+journalSafeText(dt)+"<br>"+journalSafeText(x.market||"—")+"</td><td>"+journalSafeText(x.direction||"DIGITMATCH")+"</td><td>$"+Number(x.stake||0).toFixed(2)+"</td><td>"+result+"</td><td>"+journalSafeText(x.status||"PENDING")+"</td></tr>";}).join("");}
   function journalSafeText(value) {
     return String(value == null ? "—" : value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   }
@@ -2648,6 +2650,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
   }
   const BUILDER_CONTRACTS = {
     DIGITOVER: {label:"Over 2", rule:"The last 3 consecutive digits must each be 0, 1 or 2.", defaultBarrier:2, barrier:false, fixedLookback:3, apiType:"DIGITOVER"},
+    MATCH_FREQUENCY: {label:"Cooper Match Bot · Frequency + Confirmation", rule:"Wait for the selected tick sample. The same unique most-frequent digit must lead in both halves and meet the minimum appearance count; then buy Matches on that digit.", barrier:false, apiType:"DIGITMATCH"},
     OVER_CUSTOM: {label:"Over (custom barrier)", rule:"All last {n} digits must be greater than barrier {b}.", defaultBarrier:2, barrier:true, apiType:"DIGITOVER"},
     CALL: {label:"Rise", rule:"EMA 20 must be above and rising with EMA 50, price must pull back to EMA 20, close bullish above EMA 20, and RSI must be above 50.", barrier:false, apiType:"CALL"},
     PUT: {label:"Fall", rule:"EMA 20 must be below and falling with EMA 50, price must pull back to EMA 20, close bearish below EMA 20, and RSI must be below 50.", barrier:false, apiType:"PUT"},
@@ -2668,6 +2671,9 @@ state.pendingBuyAccountId = el("accountSelect").value;
     barrierField.style.display = config.barrier ? "" : "none";
     if (config.defaultBarrier != null && !el("builderBarrier").dataset.userEdited) el("builderBarrier").value = String(config.defaultBarrier);
     const trendContract = type === "CALL" || type === "PUT";
+    const frequencyContract = type === "MATCH_FREQUENCY";
+    el("builderFrequencyWindowField").style.display=frequencyContract?"":"none";el("builderMinFrequencyField").style.display=frequencyContract?"":"none";
+    if(frequencyContract){el("builderDuration").value="1";el("builderLookback").value="1";}
     const durationUnit = el("builderDurationUnit");
     durationUnit.value = trendContract ? "m" : "t";
     [...durationUnit.options].forEach(option => { option.disabled = trendContract ? option.value !== "m" : option.value !== "t"; });
@@ -2679,7 +2685,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
     el("builderLookback").disabled = Boolean(config.fixedLookback);
     if (config.fixedLookback) el("builderLookback").value = String(config.fixedLookback);
     const barrier = Number(el("builderBarrier").value);
-    el("builderEntrySummary").textContent = builderEntryText(type, lookback, Number.isInteger(barrier) ? barrier : 2);
+    el("builderEntrySummary").textContent = frequencyContract ? "Frequency confirmation: sample "+Number(el("builderFrequencyWindow").value||50)+" ticks; require "+Number(el("builderMinFrequency").value||7)+" appearances; same unique leader in both halves." : builderEntryText(type, lookback, Number.isInteger(barrier) ? barrier : 2);
     el("builderPreset").value = config.label + " · " + el("builderEntrySummary").textContent;
     el("builderName").value = el("builderName").value || ("Cooper " + config.label);
   }
@@ -2702,6 +2708,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
     el("builderStopLoss").value = String(item.stopLoss ?? 5);
     el("builderLossWarning").value = String(item.lossWarning || 3);
     el("builderMaxTrades").value = String(item.maxTrades ?? 10);
+    el("builderFrequencyWindow").value=String(item.frequencyWindow||50);el("builderMinFrequency").value=String(item.minFrequency||7);
     updateBuilderContractFields();
     el("builderMessage").textContent = "Loaded " + item.name + ". This is a saved setup only; it does not start a bot or place a trade.";
     document.getElementById("bot-builder").scrollIntoView({behavior:"smooth",block:"start"});
@@ -2720,6 +2727,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
     el("builderStopLoss").value = "5.00";
     el("builderLossWarning").value = "3";
     el("builderMaxTrades").value = "10";
+    el("builderFrequencyWindow").value="50";el("builderMinFrequency").value="7";
     updateBuilderContractFields();
     el("builderMessage").textContent = "Form reset. No trade was executed.";
   }
@@ -2737,6 +2745,8 @@ state.pendingBuyAccountId = el("accountSelect").value;
     const durationUnit = el("builderDurationUnit").value;
     const lookback = config && config.fixedLookback ? config.fixedLookback : Number(el("builderLookback").value);
     const barrier = Number(el("builderBarrier").value);
+    const frequencyWindow=Number(el("builderFrequencyWindow").value),minFrequency=Number(el("builderMinFrequency").value);
+    if(contractType==="MATCH_FREQUENCY"&&(!Number.isInteger(frequencyWindow)||frequencyWindow<30||frequencyWindow>100||frequencyWindow%10!==0||!Number.isInteger(minFrequency)||minFrequency<4||minFrequency>30)){el("builderMessage").textContent="Frequency sample 30–100 ticks (steps of 10); minimum appearances 4–30.";return;}
     if (!name || !markets.length || !markets.every(m => /^[A-Z0-9_]+$/.test(m)) ||
         !config || !Number.isInteger(lookback) || lookback < 1 || lookback > 10 ||
         (config.barrier && (!Number.isInteger(barrier) || barrier < 0 || barrier > 9)) ||
@@ -2756,6 +2766,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
       id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2),
       name, markets, market: markets[0], strategyType: contractType, contractType: config.apiType || contractType, contractLabel: config.label,
       entryRuleKey: contractType==="DIGITMATCH"?"last_n_equal_barrier":contractType==="DIGITDIFF"?"last_n_not_equal_barrier":contractType==="DIGITOVER"?"last3_each_lte_2":null,
+      frequencyWindow:contractType==="MATCH_FREQUENCY"?frequencyWindow:undefined,minFrequency:contractType==="MATCH_FREQUENCY"?minFrequency:undefined,
       direction: config.apiType || contractType, barrier: config.barrier ? barrier : (contractType === "DIGITOVER" ? 2 : null),
       lookback, entryRule: builderEntryText(contractType, lookback, barrier),
       duration, durationUnit, maxTrades, stake, takeProfit, stopLoss, lossWarning,
@@ -2787,6 +2798,8 @@ state.pendingBuyAccountId = el("accountSelect").value;
     const stopLoss = Number(el("builderStopLoss").value);
     const lossWarning = Number(el("builderLossWarning").value);
     const trendContract = type === "CALL" || type === "PUT";
+    const frequencyWindow=Number(el("builderFrequencyWindow").value),minFrequency=Number(el("builderMinFrequency").value);
+    if(type==="MATCH_FREQUENCY"&&(!Number.isInteger(frequencyWindow)||frequencyWindow<30||frequencyWindow>100||frequencyWindow%10!==0||!Number.isInteger(minFrequency)||minFrequency<4||minFrequency>30)){el("builderMessage").textContent="Frequency sample 30–100 ticks (steps of 10); minimum appearances 4–30.";return;}
     if (!name || !markets.length || !spec || !Number.isFinite(stake) || stake < 0.35 || stake > 10 ||
         !Number.isInteger(duration) || duration < 1 || duration > (trendContract ? 60 : 10) ||
         durationUnit !== (trendContract ? "m" : "t") ||
@@ -2807,6 +2820,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
     const config = {
       id: "builder-live-" + Date.now(), name, markets, market: markets[0],
       strategyType: type, contractType: apiType, contractLabel: spec.label,
+      frequencyWindow:type==="MATCH_FREQUENCY"?frequencyWindow:undefined,minFrequency:type==="MATCH_FREQUENCY"?minFrequency:undefined,
       entryRule: type === "DIGITOVER" ? "last3_each_lte_2" : builderEntryText(type, lookback, barrier),
       entryRuleKey: type === "DIGITMATCH" ? "last_n_equal_barrier" : type === "DIGITDIFF" ? "last_n_not_equal_barrier" : null,
       barrier: spec.barrier ? barrier : (type === "DIGITOVER" ? 2 : null),
@@ -2822,6 +2836,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
     }
   });
   el("builderPauseBot").addEventListener("click", pauseBotEngine);
+  el("loadCooperMatchPreset").addEventListener("click",()=>{el("builderName").value="Cooper Match Bot";el("builderContractType").value="MATCH_FREQUENCY";el("builderStake").value="0.50";el("builderDuration").value="1";el("builderMaxTrades").value="10";el("builderTakeProfit").value="5";el("builderStopLoss").value="5";el("builderLossWarning").value="3";el("builderFrequencyWindow").value="50";el("builderMinFrequency").value="7";populateBuilderMarkets([state.selected||"R_100"]);updateBuilderContractFields();el("builderMessage").textContent="Cooper Match Bot loaded with its Frequency + Confirmation + Conservative strategy. Adjust settings, then press Run.";});
   document.querySelectorAll("[data-builder-preset]").forEach(button => button.addEventListener("click", () => {
     const type=button.dataset.builderPreset;
     if(!BUILDER_CONTRACTS[type]) return;
@@ -2859,7 +2874,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
       return row;
     }));
   };
-  mirrorBuilderTransactions();
+  mirrorBuilderTransactions();renderMatchBotTransactions();
   if(el("journalRows")&&typeof MutationObserver!=="undefined")new MutationObserver(mirrorBuilderTransactions).observe(el("journalRows"),{childList:true,subtree:true,characterData:true});
 
   el("builderStopBot").addEventListener("click", stopBotEngine);
