@@ -869,10 +869,12 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     }
     const entry = state.journalEntries.find(x => Number(x.contractId) === id);
     const rawProfit = contract.profit;
-    const derivedProfit = Number.isFinite(Number(contract.sell_price)) && Number.isFinite(Number(contract.buy_price)) ? Number(contract.sell_price)-Number(contract.buy_price) : NaN;
+    const saleValue = contract.sell_price != null && contract.sell_price !== "" ? Number(contract.sell_price) : NaN;
+    const buyValue = contract.buy_price != null && contract.buy_price !== "" ? Number(contract.buy_price) : Number(entry?.stake);
+    const derivedProfit = Number.isFinite(saleValue) && Number.isFinite(buyValue) ? saleValue-buyValue : NaN;
     const profit = rawProfit == null || rawProfit === "" || !Number.isFinite(Number(rawProfit)) ? derivedProfit : Number(rawProfit);
     if (!entry || !Number.isFinite(profit)) { if(entry){entry.lastSettlementCheck=Date.now();saveTradeJournal(accountId);} return; }
-    const finalStatus = String(contract.status || (profit > 0 ? "won" : profit < 0 ? "lost" : "sold")).toUpperCase();
+    const finalStatus = contract.is_sold ? "SOLD" : contract.is_expired ? "EXPIRED" : String(contract.status || (profit > 0 ? "won" : profit < 0 ? "lost" : "sold")).toUpperCase();
     const wasAlreadySettled = ["WON", "LOST", "SOLD", "EXPIRED"].includes(String(entry.status || "").toUpperCase());
     if (wasAlreadySettled) return;
     entry.status = finalStatus;
@@ -2728,7 +2730,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
     el("builderLookback").disabled = Boolean(config.fixedLookback);
     if (config.fixedLookback) el("builderLookback").value = String(config.fixedLookback);
     const barrier = Number(el("builderBarrier").value);
-    el("builderEntrySummary").textContent = frequencyContract ? "Frequency confirmation: sample "+Number(el("builderFrequencyWindow").value||50)+" ticks; require "+Number(el("builderMinFrequency").value||7)+" appearances; same unique leader in both halves." : builderEntryText(type, lookback, Number.isInteger(barrier) ? barrier : 2);
+    el("builderEntrySummary").textContent = builderEntryText(type, lookback, Number.isInteger(barrier) ? barrier : 2);
     el("builderPreset").value = config.label + " · " + el("builderEntrySummary").textContent;
     el("builderName").value = el("builderName").value || ("Cooper " + config.label);
   }
