@@ -515,24 +515,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   </section>
 
 
-  <section class="section" id="cooper-match-bot">
-    <div class="section-head"><h2>Cooper Match Bot</h2><span class="small">Frequency + Confirmation · Conservative</span></div>
-    <div class="card">
-      <div class="sub">Waits for the same unique most-frequent digit to lead in both halves of the tick sample, then buys Matches on that digit. This strategy does not guarantee profit.</div>
-      <div class="builder-fields" style="margin-top:14px">
-        <div class="builder-field"><label class="small" for="matchBotMarket">MARKET</label><select id="matchBotMarket" class="search"><option value="">Select a live Synthetic Index</option></select></div>
-        <div class="builder-field"><label class="small" for="matchBotStake">STAKE (USD)</label><input id="matchBotStake" type="number" min="0.35" max="10" step="0.01" value="0.50"></div>
-        <div class="builder-field"><label class="small" for="matchBotFrequencyWindow">FREQUENCY SAMPLE (TICKS)</label><input id="matchBotFrequencyWindow" type="number" min="30" max="100" step="10" value="50"></div>
-        <div class="builder-field"><label class="small" for="matchBotMinFrequency">MINIMUM APPEARANCES</label><input id="matchBotMinFrequency" type="number" min="4" max="30" step="1" value="7"></div>
-        <div class="builder-field"><label class="small" for="matchBotMaxTrades">TRADE ALERT AT</label><input id="matchBotMaxTrades" type="number" min="1" max="50" step="1" value="10"></div>
-        <div class="builder-field"><label class="small" for="matchBotTakeProfit">TAKE PROFIT WARNING (USD)</label><input id="matchBotTakeProfit" type="number" min="0" max="10000" step="0.01" value="5"></div>
-        <div class="builder-field"><label class="small" for="matchBotStopLoss">STOP LOSS WARNING (USD)</label><input id="matchBotStopLoss" type="number" min="0" max="10000" step="0.01" value="5"></div>
-        <div class="builder-field"><label class="small" for="matchBotLossWarning">CONSECUTIVE LOSS WARNING</label><input id="matchBotLossWarning" type="number" min="1" max="20" step="1" value="3"></div>
-      </div>
-      <div class="bb-runbar"><div><b id="matchBotStatus">Idle · connect a verified DEMO account to run</b><small id="matchBotMessage" aria-live="polite">Ready.</small></div><div class="builder-actions"><button class="btn" id="matchBotPause" type="button" disabled>Pause bot</button><button class="btn" id="matchBotStop" type="button" disabled>Stop</button><button class="btn primary" id="matchBotRun" type="button">▶ Run Cooper Match Bot</button></div></div>
-    </div>
-    <div class="bb-transactions card" id="matchBotTransactions"><div class="section-head"><h3>COOPER MATCH BOT TRANSACTIONS</h3><div class="builder-actions"><span class="small">Only this bot's trades</span><button class="btn" id="resetMatchBotTransactions" type="button">Reset Match Bot history &amp; totals</button></div></div><div class="bb-transaction-scroll"><table><thead><tr><th>TRADE / MARKET</th><th>ENTRY / EXIT</th><th>STOP</th><th>STAKE / P&amp;L</th></tr></thead><tbody id="matchBotTransactionRows"><tr><td colspan="4" class="small">No Match Bot trades yet. Start Cooper Match Bot to begin.</td></tr></tbody><tfoot id="matchBotTransactionTotal"><tr><td colspan="4">TOTAL PROFIT $0.00 · TOTAL LOSS $0.00 · NET $0.00</td></tr></tfoot></table></div></div>
-  </section>
+  
 
   <section class="section coop-builder-page" id="bot-builder">
     <div class="section-head"><h2>Bot Builder</h2></div>
@@ -558,7 +541,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       </div>
       <div id="savedStrategyCount" hidden>0 saved</div><div id="savedStrategyList" hidden></div>
     </div></div>
-    <div class="bb-transactions card" id="builderTransactions"><div class="section-head"><h3>TRANSACTIONS</h3><button class="btn" id="resetBuilderStrategy" type="button">Reset</button></div>
+    <div class="bb-transactions card" id="builderTransactions"><div class="section-head"><h3>TRANSACTIONS</h3><button class="btn" id="resetBuilderStrategy" type="button">Reset Builder transactions</button></div>
       <div class="bb-transaction-scroll"><table><thead><tr><th>TRADE</th><th>ENTRY / EXIT</th><th>STOP</th><th>BUY PRICE / P/L</th></tr></thead><tbody id="builderTransactionRows"><tr><td colspan="4" class="small">No transactions yet. Press Run to start.</td></tr></tbody><tfoot id="builderTransactionTotal"><tr><td colspan="3">TOTAL NET</td><td>$0.00</td></tr></tfoot></table></div>
     </div>
   </section>
@@ -842,8 +825,9 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     rows.innerHTML = entries.map(x => {
       const dt = new Date(Number(x.time || Date.now()));
       const time = Number.isFinite(dt.getTime()) ? dt.toLocaleString() : "—";
-      const pnl = Number(x.profit);
-      const pnlText = Number.isFinite(pnl) ? (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + " " + (x.currency || "USD") : "Pending";
+      const hasSavedProfit = x.profit !== null && x.profit !== undefined && x.profit !== "" && Number.isFinite(Number(x.profit));
+      const pnl = hasSavedProfit ? Number(x.profit) : NaN;
+      const pnlText = hasSavedProfit ? (pnl >= 0 ? "+" : "") + pnl.toFixed(2) + " " + (x.currency || "USD") : "Pending";
       const entryExit = (x.entryPrice != null ? x.entryPrice : "—") + " / " + (x.exitPrice != null ? x.exitPrice : "—");
       const durationText = x.duration ? (x.duration + " " + (x.durationUnit === "m" ? "min" : "ticks")) : "—";
       const detailText = "Contract #" + (x.contractId || "—") + " · " + (x.botName || "Manual trade") + " · " + durationText + " · Account " + (x.accountId || accountId || "—");
@@ -877,11 +861,17 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     const rawProfit = contract.profit;
     const saleValue = contract.sell_price != null && contract.sell_price !== "" ? Number(contract.sell_price) : NaN;
     const buyValue = contract.buy_price != null && contract.buy_price !== "" ? Number(contract.buy_price) : Number(entry?.stake);
-    const derivedProfit = Number.isFinite(saleValue) && Number.isFinite(buyValue) ? saleValue-buyValue : NaN;
+    const rawStatus = String(contract.status || "").toUpperCase();
+    const payoutValue = contract.payout != null && contract.payout !== "" ? Number(contract.payout) : NaN;
+    let derivedProfit = Number.isFinite(saleValue) && Number.isFinite(buyValue) ? saleValue-buyValue : NaN;
+    if (!Number.isFinite(derivedProfit) && Number.isFinite(buyValue)) {
+      if (rawStatus === "LOST" || contract.is_expired && contract.status === "lost") derivedProfit = -buyValue;
+      else if (rawStatus === "WON" && Number.isFinite(payoutValue)) derivedProfit = payoutValue-buyValue;
+    }
     const profit = rawProfit == null || rawProfit === "" || !Number.isFinite(Number(rawProfit)) ? derivedProfit : Number(rawProfit);
     if (!entry || !Number.isFinite(profit)) { if(entry){entry.lastSettlementCheck=Date.now();saveTradeJournal(accountId);} return; }
-    const finalStatus = contract.is_sold ? "SOLD" : contract.is_expired ? "EXPIRED" : String(contract.status || (profit > 0 ? "won" : profit < 0 ? "lost" : "sold")).toUpperCase();
-    const wasAlreadySettled = ["WON", "LOST", "SOLD", "EXPIRED"].includes(String(entry.status || "").toUpperCase());
+    const finalStatus = contract.is_sold ? "SOLD" : contract.is_expired ? "EXPIRED" : (["WON","LOST","SOLD","EXPIRED"].includes(rawStatus) ? rawStatus : (profit > 0 ? "WON" : profit < 0 ? "LOST" : "SOLD"));
+    const wasAlreadySettled = ["WON", "LOST", "SOLD", "EXPIRED"].includes(String(entry.status || "").toUpperCase()) && entry.profit !== null && entry.profit !== undefined && entry.profit !== "" && Number.isFinite(Number(entry.profit));
     if (wasAlreadySettled) return;
     entry.status = finalStatus;
     entry.profit = profit;
@@ -2908,7 +2898,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
       const stop=Number.isFinite(Number(x.stopLoss))&&x.stopLoss!==null?"$"+Number(x.stopLoss).toFixed(2):"—";
       const hasProfit=x.profit!==null&&x.profit!==undefined&&x.profit!==""&&Number.isFinite(Number(x.profit));
       const amount=hasProfit?((Number(x.profit)>=0?"+":"-")+"$"+Math.abs(Number(x.profit)).toFixed(2)):"Pending";
-      const outcome=!hasProfit?"PENDING":Number(x.profit)>0?"PROFIT":Number(x.profit)<0?"LOSS":"BREAK EVEN";
+      const outcome=hasProfit?(Number(x.profit)>0?"PROFIT":Number(x.profit)<0?"LOSS":"BREAK EVEN"):"PENDING";
       const buy="$"+Number(x.stake||0).toFixed(2)+" / "+amount+" · "+outcome;
       const trade=(x.market||"—")+" · "+(x.direction||"—");
       [trade,entryExit,stop,buy].forEach((value,index)=>{const cell=document.createElement("td");cell.style.cssText="padding:9px;border-bottom:1px solid var(--line)";cell.textContent=safe(value);if(index===3&&hasProfit)cell.style.color=Number(x.profit)>0?"#16a34a":Number(x.profit)<0?"#dc2626":"inherit";row.appendChild(cell);});
@@ -2958,8 +2948,10 @@ state.pendingBuyAccountId = el("accountSelect").value;
 
   const BUILDER_TRANSACTION_CUTOFF_KEY = "coopsite-builder-transactions-cutoff-v1";
   el("resetBuilderStrategy").addEventListener("click", () => {
-    try { localStorage.setItem(BUILDER_TRANSACTION_CUTOFF_KEY, String(Date.now())); } catch {}
+    if (!window.confirm("Reset the Bot Builder transaction table and its total? Your main transaction journal and Free Bot history will be kept.")) return;
+    try { localStorage.setItem(BUILDER_TRANSACTION_CUTOFF_KEY, String(Date.now()+1)); } catch {}
     mirrorBuilderTransactions();
+    el("builderMessage").textContent = "Bot Builder transaction table and total reset. Your other transaction history was kept.";
   });
 
   el("startPaperMonitor").addEventListener("click", () => {
