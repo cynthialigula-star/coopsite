@@ -1260,16 +1260,30 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     return null;
   }
   function handleBotTick(symbol,quote,epoch) {
-    const b=state.botEngine;if(!b.running||b.paused||b.phase!=="monitoring"||!b.config||!b.config.markets.includes(symbol))return;
+    const b=state.botEngine;
+    if(!b.running||!b.config||!b.config.markets.includes(symbol))return;
     const tickKey=String(epoch||"")+":"+String(quote);
-    if(tickKey===b.marketLastTicks.get(symbol))return;b.marketLastTicks.set(symbol,tickKey);
+    if(tickKey===b.marketLastTicks.get(symbol))return;
+    b.marketLastTicks.set(symbol,tickKey);
+    // Keep collecting live market data while a contract is open or a quote is pending.
+    // This lets the bot act on the first fresh tick after settlement without skipping
+    // the exact configured entry rule or weakening its conditions.
     if(!["CALL","PUT","RISE_FALL"].includes(b.config.strategyType)){
-      const digit=quoteLastDigit(symbol,quote);if(digit!==null){const ds=b.marketDigits.get(symbol)||[],keys=b.marketDigitKeys.get(symbol)||[];ds.push(digit);keys.push(tickKey+":"+(++b.tickSequence));if(ds.length>20){ds.shift();keys.shift();}b.marketDigits.set(symbol,ds);b.marketDigitKeys.set(symbol,keys);}
+      const digit=quoteLastDigit(symbol,quote);
+      if(digit!==null){
+        const ds=b.marketDigits.get(symbol)||[],keys=b.marketDigitKeys.get(symbol)||[];
+        ds.push(digit);keys.push(tickKey+":"+(++b.tickSequence));
+        if(ds.length>20){ds.shift();keys.shift();}
+        b.marketDigits.set(symbol,ds);b.marketDigitKeys.set(symbol,keys);
+      }
     }
+    if(b.paused||b.phase!=="monitoring")return;
     if(!botAccountReady()){b.status="Paused automatically · demo connection or portfolio verification lost";b.paused=true;updateBotEngineUi();return;}
     if(state.tradeInFlight||state.activeContractId||state.openContractIds.size||b.proposalRequestId||b.buyRequestId)return;
-    const signal=botEntrySignal(symbol,quote,epoch);if(!signal||signal.key===b.marketSignalKeys.get(symbol))return;
-    b.marketSignalKeys.set(symbol,signal.key);requestBotProposal(signal.direction,signal.key,symbol);
+    const signal=botEntrySignal(symbol,quote,epoch);
+    if(!signal||signal.key===b.marketSignalKeys.get(symbol))return;
+    b.marketSignalKeys.set(symbol,signal.key);
+    requestBotProposal(signal.direction,signal.key,symbol);
   }
   function requestBotProposal(direction,signalKey,market) {
     const b=state.botEngine,c=b.config,ws=state.accountWs;
