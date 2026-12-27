@@ -2547,7 +2547,7 @@ const auth=document.createElement("div");
 auth.className="coop-auth-gate";auth.id="coopAuthGate";
 auth.innerHTML='<div class="coop-auth-card"><div class="coop-auth-mark">CS</div><div class="eyebrow">YOUR DERIV TRADING WORKSPACE</div><h1>Welcome to CoopSite</h1><p>Connect your own Deriv account securely to access your trading workspaces. CoopSite never asks you to share your Deriv password.</p><div class="coop-auth-actions"><a class="coop-auth-login" href="/api/auth?action=start">Log in to official Deriv</a><a class="coop-auth-signup" href="https://signup.deriv.com/" target="_blank" rel="noopener">Create a Deriv account</a></div><p id="coopAuthMessage">Checking your secure Deriv connection…</p></div>';
 document.body.appendChild(auth);
-const accountLink=document.createElement("a");accountLink.className="coop-account-chip";accountLink.href="#account";accountLink.textContent="ACCOUNT / BALANCE";accountLink.addEventListener("click",e=>{e.preventDefault();show("account")});
+const accountLink=document.createElement("a");accountLink.className="coop-account-chip";accountLink.href="#account";accountLink.textContent="ACCOUNT / BALANCE";accountLink.addEventListener("click",e=>{e.preventDefault();show("markets");document.getElementById("account")?.scrollIntoView({behavior:"smooth",block:"start"})});
 document.querySelector(".topbar .status")?.appendChild(accountLink);
 const pages=[
 ["dashboard","overview","Dashboard","⌂"],
