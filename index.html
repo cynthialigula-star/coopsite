@@ -1799,6 +1799,7 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
   }
 
   function disconnectDemoBalance(message = "Balance stream disconnected.") {
+    if(state.botEngine?.running){state.botEngine.paused=true;state.botEngine.status="Demo account disconnected · bot paused for safety";updateBotEngineUi();}
     state.accountConnectionAttempt = (state.accountConnectionAttempt || 0) + 1;
     for (const timer of state.accountReconnectTimers.values()) clearTimeout(timer);
     state.accountReconnectTimers.clear();
