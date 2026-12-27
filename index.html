@@ -1850,8 +1850,13 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
     showSelectedAccount();
     if (state.accountWs && state.accountWs.readyState === WebSocket.OPEN) {
       el("balanceStatus").textContent = "Selected account is connected and streaming.";
+    } else if (accountId) {
+      // Start a balance-only connection for whichever account the user selects.
+      // This includes REAL accounts; no real-money purchase permission is requested.
+      el("balanceStatus").textContent = "Connecting to Deriv for " + String(el("accountSelect").selectedOptions[0]?.textContent || "selected account").split(" · ")[0] + " balance...";
+      connectDemoBalance(accountId);
     } else {
-      el("balanceStatus").textContent = "This account is not connected yet. Connect it once to start its persistent stream.";
+      el("balanceStatus").textContent = "Select a Deriv account to connect its balance.";
     }
     updateTicketReady();
   }
