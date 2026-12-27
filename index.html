@@ -513,6 +513,25 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   </section>
 
 
+  <section class="section" id="cooper-match-bot">
+    <div class="section-head"><h2>Cooper Match Bot</h2><span class="small">Frequency + Confirmation · Conservative</span></div>
+    <div class="card">
+      <div class="sub">Waits for the same unique most-frequent digit to lead in both halves of the tick sample, then buys Matches on that digit. This strategy does not guarantee profit.</div>
+      <div class="builder-fields" style="margin-top:14px">
+        <div class="builder-field"><label class="small" for="matchBotMarket">MARKET</label><select id="matchBotMarket" class="search"><option value="">Select a live Synthetic Index</option></select></div>
+        <div class="builder-field"><label class="small" for="matchBotStake">STAKE (USD)</label><input id="matchBotStake" type="number" min="0.35" max="10" step="0.01" value="0.50"></div>
+        <div class="builder-field"><label class="small" for="matchBotFrequencyWindow">FREQUENCY SAMPLE (TICKS)</label><input id="matchBotFrequencyWindow" type="number" min="30" max="100" step="10" value="50"></div>
+        <div class="builder-field"><label class="small" for="matchBotMinFrequency">MINIMUM APPEARANCES</label><input id="matchBotMinFrequency" type="number" min="4" max="30" step="1" value="7"></div>
+        <div class="builder-field"><label class="small" for="matchBotMaxTrades">TRADE ALERT AT</label><input id="matchBotMaxTrades" type="number" min="1" max="50" step="1" value="10"></div>
+        <div class="builder-field"><label class="small" for="matchBotTakeProfit">TAKE PROFIT WARNING (USD)</label><input id="matchBotTakeProfit" type="number" min="0" max="10000" step="0.01" value="5"></div>
+        <div class="builder-field"><label class="small" for="matchBotStopLoss">STOP LOSS WARNING (USD)</label><input id="matchBotStopLoss" type="number" min="0" max="10000" step="0.01" value="5"></div>
+        <div class="builder-field"><label class="small" for="matchBotLossWarning">CONSECUTIVE LOSS WARNING</label><input id="matchBotLossWarning" type="number" min="1" max="20" step="1" value="3"></div>
+      </div>
+      <div class="bb-runbar"><div><b id="matchBotStatus">Idle · connect a verified DEMO account to run</b><small id="matchBotMessage" aria-live="polite">Ready.</small></div><div class="builder-actions"><button class="btn" id="matchBotPause" type="button" disabled>Pause bot</button><button class="btn" id="matchBotStop" type="button" disabled>Stop</button><button class="btn primary" id="matchBotRun" type="button">▶ Run Cooper Match Bot</button></div></div>
+    </div>
+    <div class="bb-transactions card" id="matchBotTransactions"><div class="section-head"><h3>COOPER MATCH BOT TRANSACTIONS</h3><span class="small">Only this bot's trades</span></div><div class="bb-transaction-scroll"><table><thead><tr><th>TRADE / MARKET</th><th>ENTRY / EXIT</th><th>STOP</th><th>STAKE / P&amp;L</th></tr></thead><tbody id="matchBotTransactionRows"><tr><td colspan="4" class="small">No Match Bot trades yet. Start Cooper Match Bot to begin.</td></tr></tbody><tfoot id="matchBotTransactionTotal"><tr><td colspan="4">TOTAL PROFIT $0.00 · TOTAL LOSS $0.00 · NET $0.00</td></tr></tfoot></table></div></div>
+  </section>
+
   <section class="section coop-builder-page" id="bot-builder">
     <div class="section-head"><h2>Bot Builder</h2></div>
     <div class="bb-shell"><div class="bb-workspace">
@@ -533,14 +552,13 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       
       <div class="small" id="builderEntrySummary" aria-live="polite">Over 2: all last 3 digits must each be 0, 1 or 2.</div>
       <div class="bb-runbar"><div><b id="builderBotStatus">Idle · connect a verified DEMO account to run</b><small id="builderMessage" aria-live="polite">Ready.</small></div>
-        <div class="builder-actions"><button class="btn" id="loadCooperMatchPreset" type="button">Load Cooper Match Bot</button><button class="btn" id="saveBuilderStrategy" type="button">Save</button><button class="btn" id="builderPauseBot" type="button" disabled>Pause</button><button class="btn" id="builderStopBot" type="button" disabled>Stop</button><button class="btn primary" id="runBuilderStrategy" type="button">▶ Run</button></div>
+        <div class="builder-actions"><button class="btn" id="saveBuilderStrategy" type="button">Save</button><button class="btn" id="builderPauseBot" type="button" disabled>Pause</button><button class="btn" id="builderStopBot" type="button" disabled>Stop</button><button class="btn primary" id="runBuilderStrategy" type="button">▶ Run</button></div>
       </div>
       <div id="savedStrategyCount" hidden>0 saved</div><div id="savedStrategyList" hidden></div>
     </div></div>
     <div class="bb-transactions card" id="builderTransactions"><div class="section-head"><h3>TRANSACTIONS</h3><button class="btn" id="resetBuilderStrategy" type="button">Reset</button></div>
       <div class="bb-transaction-scroll"><table><thead><tr><th>TRADE</th><th>ENTRY / EXIT</th><th>STOP</th><th>BUY PRICE / P/L</th></tr></thead><tbody id="builderTransactionRows"><tr><td colspan="4" class="small">No transactions yet. Press Run to start.</td></tr></tbody><tfoot id="builderTransactionTotal"><tr><td colspan="3">TOTAL NET</td><td>$0.00</td></tr></tfoot></table></div>
     </div>
-    <div class="bb-transactions card" id="matchBotTransactions"><div class="section-head"><h3>COOPER MATCH BOT TRANSACTIONS</h3><span class="small">Separate trade history for this bot</span></div><div class="bb-transaction-scroll"><table><thead><tr><th>TIME / MARKET</th><th>DIGIT</th><th>STAKE</th><th>RESULT</th><th>STATUS</th></tr></thead><tbody id="matchBotTransactionRows"><tr><td colspan="5" class="small">No Match Bot trades yet. Load the bot and press Run.</td></tr></tbody><tfoot id="matchBotTransactionTotal"><tr><td colspan="5">TOTAL PROFIT $0.00 · TOTAL LOSS $0.00 · NET $0.00</td></tr></tfoot></table></div></div>
   </section>
 
   <section class="section" id="automation">
@@ -771,7 +789,18 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     renderTradeJournal(accountId);renderMatchBotTransactions();
   }
 
-  function renderMatchBotTransactions(){const body=el("matchBotTransactionRows"),foot=el("matchBotTransactionTotal");if(!body)return;const entries=(state.journalEntries||[]).filter(x=>String(x.botName||"").toLowerCase().includes("cooper match bot")).sort((a,b)=>Number(b.time||0)-Number(a.time||0));let profit=0,loss=0;entries.forEach(x=>{const n=Number(x.profit);if(Number.isFinite(n)){if(n>0)profit+=n;else if(n<0)loss+=Math.abs(n);}});const net=profit-loss;if(foot)foot.innerHTML="<tr><td colspan=\"5\">TOTAL PROFIT $"+profit.toFixed(2)+" · TOTAL LOSS $"+loss.toFixed(2)+" · NET "+(net<0?"-":"")+"$"+Math.abs(net).toFixed(2)+"</td></tr>";if(!entries.length){body.innerHTML="<tr><td colspan=\"5\" class=\"small\">No Match Bot trades yet. Load the bot and press Run.</td></tr>";return;}body.innerHTML=entries.slice(0,100).map(x=>{const n=Number(x.profit),has=Number.isFinite(n),result=has?((n>=0?"+":"-")+"$"+Math.abs(n).toFixed(2)):"Pending";const dt=new Date(Number(x.time||Date.now())).toLocaleString();return "<tr><td>"+journalSafeText(dt)+"<br>"+journalSafeText(x.market||"—")+"</td><td>"+journalSafeText(x.direction||"DIGITMATCH")+"</td><td>$"+Number(x.stake||0).toFixed(2)+"</td><td>"+result+"</td><td>"+journalSafeText(x.status||"PENDING")+"</td></tr>";}).join("");}
+  function renderMatchBotTransactions(){
+    const body=el("matchBotTransactionRows"),foot=el("matchBotTransactionTotal");if(!body)return;
+    const entries=(state.journalEntries||[]).filter(x=>String(x.botId||"").startsWith("match-bot-live-")||String(x.botName||"")==="Cooper Match Bot").sort((a,b)=>Number(b.time||0)-Number(a.time||0));
+    const settled=entries.filter(x=>x.profit!==null&&x.profit!==undefined&&x.profit!==""&&Number.isFinite(Number(x.profit)));
+    const profit=settled.reduce((sum,x)=>sum+(Number(x.profit)>0?Number(x.profit):0),0);
+    const loss=settled.reduce((sum,x)=>sum+(Number(x.profit)<0?Math.abs(Number(x.profit)):0),0),net=profit-loss;
+    if(foot)foot.innerHTML="<tr><td colspan='4'>TOTAL PROFIT $"+profit.toFixed(2)+" · TOTAL LOSS $"+loss.toFixed(2)+" · NET "+(net<0?"-":"")+"$"+Math.abs(net).toFixed(2)+"</td></tr>";
+    if(!entries.length){body.innerHTML='<tr><td colspan="4" class="small">No Match Bot trades yet. Start Cooper Match Bot to begin.</td></tr>';return;}
+    body.replaceChildren(...entries.slice(0,100).map((x,i)=>{const row=document.createElement("tr"),has=x.profit!==null&&x.profit!==undefined&&x.profit!==""&&Number.isFinite(Number(x.profit)),n=Number(x.profit),pl=has?((n>=0?"+":"-")+"$"+Math.abs(n).toFixed(2))+" · "+(n>0?"PROFIT":n<0?"LOSS":"BREAK EVEN"):"Pending";
+      const vals=["#"+(entries.length-i)+" · "+new Date(Number(x.time||Date.now())).toLocaleString()+" · "+(x.market||"—")+" · "+(x.direction||"DIGITMATCH"),(x.entryPrice??"—")+" / "+(x.exitPrice??"—"),x.stopLoss==null?"—":"$"+Number(x.stopLoss).toFixed(2),"$"+Number(x.stake||0).toFixed(2)+" / "+pl];
+      vals.forEach((v,j)=>{const td=document.createElement("td");td.style.cssText="padding:9px;border-bottom:1px solid var(--line)";td.textContent=String(v);if(j===3&&has)td.style.color=n>0?"#16a34a":n<0?"#dc2626":"inherit";row.appendChild(td);});return row;}));
+  }
   function journalSafeText(value) {
     return String(value == null ? "—" : value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   }
@@ -1162,6 +1191,9 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     const bulkPause=el("bulkPause"),bulkStop=el("bulkStop");if(bulkPause){bulkPause.disabled=!b.running;bulkPause.textContent=b.paused?"Resume batch":"Pause batch";}if(bulkStop)bulkStop.disabled=!b.running&&!b.contractId&&!b.buyRequestId;
     if(el("bulkOutput")&&b.config?.name==="Bulk Trader")el("bulkOutput").textContent=status;
     if(el("builderBotStatus"))el("builderBotStatus").textContent=String(b.config?.id||"").startsWith("builder-")?status:(b.running?"Another bot is active · "+status:"Idle · "+status);
+    if(el("matchBotStatus"))el("matchBotStatus").textContent=String(b.config?.id||"").startsWith("match-bot-live-")?status:(b.running?"Another bot is active · "+status:"Idle · connect a verified DEMO account to run");
+    const matchPause=el("matchBotPause"),matchStop=el("matchBotStop");if(matchPause){matchPause.disabled=!b.running||!String(b.config?.id||"").startsWith("match-bot-live-");matchPause.textContent=b.paused?"Resume bot":"Pause bot";}if(matchStop)matchStop.disabled=(!b.running&&!b.contractId&&!b.buyRequestId)||!String(b.config?.id||"").startsWith("match-bot-live-");
+    if(el("matchBotMessage")&&String(b.config?.id||"").startsWith("match-bot-live-"))el("matchBotMessage").textContent=status;
     const builderPause=el("builderPauseBot"),builderStop=el("builderStopBot");
     if(builderPause){builderPause.disabled=!b.running;builderPause.textContent=b.paused?"Resume bot":"Pause bot";}
     if(builderStop)builderStop.disabled=!b.running&&!b.contractId&&!b.buyRequestId;
@@ -2836,7 +2868,6 @@ state.pendingBuyAccountId = el("accountSelect").value;
     }
   });
   el("builderPauseBot").addEventListener("click", pauseBotEngine);
-  el("loadCooperMatchPreset").addEventListener("click",()=>{el("builderName").value="Cooper Match Bot";el("builderContractType").value="MATCH_FREQUENCY";el("builderStake").value="0.50";el("builderDuration").value="1";el("builderMaxTrades").value="10";el("builderTakeProfit").value="5";el("builderStopLoss").value="5";el("builderLossWarning").value="3";el("builderFrequencyWindow").value="50";el("builderMinFrequency").value="7";populateBuilderMarkets([state.selected||"R_100"]);updateBuilderContractFields();el("builderMessage").textContent="Cooper Match Bot loaded with its Frequency + Confirmation + Conservative strategy. Adjust settings, then press Run.";});
   document.querySelectorAll("[data-builder-preset]").forEach(button => button.addEventListener("click", () => {
     const type=button.dataset.builderPreset;
     if(!BUILDER_CONTRACTS[type]) return;
@@ -2874,9 +2905,25 @@ state.pendingBuyAccountId = el("accountSelect").value;
       return row;
     }));
   };
-  mirrorBuilderTransactions();renderMatchBotTransactions();
+  mirrorBuilderTransactions();renderMatchBotTransactions();refreshMatchBotMarkets();
   if(el("journalRows")&&typeof MutationObserver!=="undefined")new MutationObserver(mirrorBuilderTransactions).observe(el("journalRows"),{childList:true,subtree:true,characterData:true});
 
+  function refreshMatchBotMarkets(){
+    const select=el("matchBotMarket");if(!select)return;const current=select.value;
+    const open=(state.markets||[]).filter(m=>m.exchange_is_open!==0&&m.is_trading_suspended!==1);
+    select.innerHTML='<option value="">Select a live Synthetic Index</option>'+open.map(m=>'<option value="'+journalSafeText(m.underlying_symbol)+'">'+journalSafeText(m.display_name||m.underlying_symbol)+'</option>').join('');
+    if(open.some(m=>m.underlying_symbol===current))select.value=current;else if(state.selected&&open.some(m=>m.underlying_symbol===state.selected))select.value=state.selected;else if(open.length)select.value=open[0].underlying_symbol;
+  }
+  el("matchBotRun").addEventListener("click",()=>{
+    refreshMatchBotMarkets();
+    const market=el("matchBotMarket").value,stake=Number(el("matchBotStake").value),frequencyWindow=Number(el("matchBotFrequencyWindow").value),minFrequency=Number(el("matchBotMinFrequency").value),maxTrades=Number(el("matchBotMaxTrades").value),takeProfit=Number(el("matchBotTakeProfit").value),stopLoss=Number(el("matchBotStopLoss").value),lossWarning=Number(el("matchBotLossWarning").value);
+    if(!market||!Number.isFinite(stake)||stake<0.35||stake>10||!Number.isInteger(frequencyWindow)||frequencyWindow<30||frequencyWindow>100||frequencyWindow%10!==0||!Number.isInteger(minFrequency)||minFrequency<4||minFrequency>30||!Number.isInteger(maxTrades)||maxTrades<1||maxTrades>50||!Number.isFinite(takeProfit)||takeProfit<0||takeProfit>10000||!Number.isFinite(stopLoss)||stopLoss<0||stopLoss>10000||!Number.isInteger(lossWarning)||lossWarning<1||lossWarning>20){el("matchBotMessage").textContent="Check settings: stake $0.35–$10; sample 30–100 by 10; appearances 4–30; trade alert 1–50; warnings within allowed limits.";return;}
+    const config={id:"match-bot-live-"+Date.now(),name:"Cooper Match Bot",markets:[market],market,strategyType:"MATCH_FREQUENCY",contractType:"DIGITMATCH",contractLabel:"Cooper Match Bot · Frequency + Confirmation",frequencyWindow,minFrequency,lookback:1,duration:1,durationUnit:"t",stake,takeProfit,stopLoss,lossWarning,maxTrades,riskMode:"warning_only"};
+    if(startBotEngine(config)){el("matchBotMessage").textContent="Running · collecting the "+frequencyWindow+"-tick frequency sample.";document.getElementById("cooper-match-bot").scrollIntoView({behavior:"smooth",block:"start"});}else el("matchBotMessage").textContent=el("matchBotStatus").textContent;
+  });
+  el("matchBotPause").addEventListener("click",()=>{if(String(state.botEngine.config?.id||"").startsWith("match-bot-live-"))pauseBotEngine();});
+  el("matchBotStop").addEventListener("click",()=>{if(String(state.botEngine.config?.id||"").startsWith("match-bot-live-"))stopBotEngine();});
+  refreshMatchBotMarkets();
   el("builderStopBot").addEventListener("click", stopBotEngine);
   el("builderContractType").addEventListener("change", () => {
     delete el("builderBarrier").dataset.userEdited;
