@@ -589,6 +589,8 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     paperSignalCount: 0,
     paperPendingOutcomes: [],
     paperOutcomeStats: { wins: 0, losses: 0, flat: 0 },
+    candleSignal: null,
+    botEngine: { running:false, paused:false, phase:"idle", config:null, digits:[], lastTickKey:null, lastSignalKey:null, proposalRequestId:null, buyRequestId:null, contractId:null, trades:0, wins:0, losses:0, net:0, maxTrades:10, status:"Idle" },
     accountConnectionAttempt: 0,
     accountAttempts: new Map(),
     accountReconnectTimers: new Map(),
@@ -774,6 +776,14 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     entry.exitPrice = contract.exit_tick != null ? String(contract.exit_tick) : (contract.sell_price != null ? String(contract.sell_price) : entry.exitPrice);
     entry.entryPrice = contract.entry_tick != null ? String(contract.entry_tick) : entry.entryPrice;
     entry.settledAt = Date.now();
+    if (entry.botId && state.botEngine.config && entry.botId === state.botEngine.config.id) {
+      const bot=state.botEngine; bot.trades+=1; bot.net=Math.round((bot.net+profit)*100)/100;
+      if(profit>0)bot.wins+=1; else if(profit<0)bot.losses+=1;
+      bot.contractId=null; bot.phase="monitoring";
+      if(bot.trades>=bot.maxTrades){bot.running=false;bot.status="Trade limit reached";bot.phase="stopped";}
+      else bot.status="Settled "+bot.trades+"/"+bot.maxTrades+" · net "+bot.net.toFixed(2)+" · monitoring";
+      updateBotEngineUi();
+    }
     state.settledContractIds.add(id);
     saveTradeJournal(accountId);
     const stats = state.riskStats || loadRiskStats(accountId);
@@ -1055,7 +1065,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       const symbol = tick.underlying_symbol || tick.symbol ||
         (data.echo_req && data.echo_req.ticks) ||
         (data.subscription && state.tickSubscriptionSymbols.get(data.subscription.id));
-      if (symbol && symbol !== state.selected) { if (state.scannerSymbols.has(symbol)) updateScanner(symbol, quote); return; }
+      if (symbol && symbol !== state.selected) { if (state.scannerSymbols.has(symbol)) updateScanner(symbol, quote); handleBotTick(symbol, quote, tick.epoch); return; }
       if (!symbol && state.tickSubscriptionSymbol !== state.selected) return;
 
       const digits = state.markets.find(m => m.underlying_symbol === state.selected);
@@ -1072,7 +1082,163 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
         (tick.epoch ? new Date(Number(tick.epoch) * 1000).toLocaleTimeString() : new Date().toLocaleTimeString());
 
       addTick(quote, tick.epoch);
+      handleBotTick(state.selected, quote, tick.epoch);
     }
+  }
+
+
+  function botStatusText(extra) {
+    const b=state.botEngine;
+    return (b.config?.name||"Bot")+" · "+(extra||b.status)+" · "+b.trades+"/"+b.maxTrades+" trades · W "+b.wins+" / L "+b.losses+" · net "+b.net.toFixed(2);
+  }
+  function updateBotEngineUi(message) {
+    const b=state.botEngine;
+    const status=message||botStatusText(b.status);
+    ["matchesBotStatus","over2BotStatus","riseFallBotStatus","builderBotStatus","bulkBotStatus"].forEach(id=>{const node=el(id);if(node)node.textContent=status;});
+    const pause=el("pauseAutomationBot"),stop=el("stopAutomationBot");
+    if(pause){pause.disabled=!b.running;pause.textContent=b.paused?"Resume bot":"Pause bot";}
+    if(stop)stop.disabled=!b.running&&!b.contractId&&!b.buyRequestId;
+  }
+  function botAccountReady() {
+    const label=(el("accountSelect").selectedOptions[0]?.textContent||"").toLowerCase();
+    return label.startsWith("demo") && state.accountWs && state.accountWs.readyState===WebSocket.OPEN &&
+      state.connectedAccountId===el("accountSelect").value && state.demoPortfolioReady;
+  }
+  function startBotEngine(config) {
+    const b=state.botEngine;
+    if(b.running||b.buyRequestId||b.proposalRequestId||state.tradeInFlight||state.activeContractId||state.openContractIds.size){
+      updateBotEngineUi("Wait: another bot or contract is already active.");
+      return false;
+    }
+    if(!botAccountReady()){updateBotEngineUi("Connect and select a verified DEMO account first.");return false;}
+    const market=String(config.market||state.selected||"");
+    if(!state.markets.some(m=>m.underlying_symbol===market)){updateBotEngineUi("Selected market is not available in the current Deriv market list.");return false;}
+    const stake=Number(config.stake);
+    const maxTrades=Number(config.maxTrades||10);
+    const type=String(config.strategyType||config.contractType||"DIGITOVER");
+    const contractType=String(config.contractType||type);
+    const barrier=Number(config.barrier??2);
+    const lookback=Number(config.lookback||3);
+    if(!Number.isFinite(stake)||stake<0.35||stake>10||!Number.isInteger(maxTrades)||maxTrades<1||maxTrades>50||
+       !Number.isInteger(lookback)||lookback<1||lookback>10||
+       (["DIGITOVER","DIGITUNDER","DIGITMATCH","DIGITDIFF"].includes(contractType)&&(!Number.isInteger(barrier)||barrier<0||barrier>9))){
+      updateBotEngineUi("Invalid settings. Stake must be $0.35–$10; trades 1–50; lookback 1–10; digit barrier 0–9.");
+      return false;
+    }
+    const marketInfo=state.markets.find(m=>m.underlying_symbol===market);
+    if(!marketInfo||marketInfo.exchange_is_open===0||marketInfo.is_trading_suspended===1){
+      updateBotEngineUi("This market is closed or suspended. Choose an open Synthetic Index.");
+      return false;
+    }
+    b.running=true;b.paused=false;b.phase="monitoring";b.config={...config,id:String(config.id||("bot-"+Date.now())),name:String(config.name||"CoopSite Bot"),market,strategyType:type,contractType,stake,barrier,lookback,duration:Number(config.duration||(type==="CALL"||type==="PUT"?1:1)),durationUnit:config.durationUnit||(type==="CALL"||type==="PUT"?"m":"t"),currency:(el("accountSelect").selectedOptions[0]?.textContent.match(/·\s*([A-Z]{3})\s*$/)||[])[1]||"USD"};
+    b.digits=[];b.lastTickKey=null;b.lastSignalKey=null;b.proposalRequestId=null;b.buyRequestId=null;b.contractId=null;b.trades=0;b.wins=0;b.losses=0;b.net=0;b.maxTrades=maxTrades;b.status="Monitoring "+market+" · collecting entry data";
+    if(state.selected!==market)selectMarket(market);
+    updateBotEngineUi();
+    return true;
+  }
+  function pauseBotEngine() {
+    const b=state.botEngine;
+    if(!b.running)return;
+    b.paused=!b.paused;b.status=b.paused?"Paused · no new entries":"Monitoring · waiting for a fresh qualifying entry";
+    updateBotEngineUi();
+  }
+  function stopBotEngine() {
+    const b=state.botEngine;
+    b.running=false;b.paused=false;
+    if(b.proposalRequestId){b.proposalRequestId=null;}
+    b.status=b.contractId||b.buyRequestId?"Stopped for new entries · tracking existing demo purchase":"Stopped";
+    b.phase="stopped";
+    updateBotEngineUi();
+  }
+  function quoteLastDigit(symbol,quote) {
+    const m=state.markets.find(x=>x.underlying_symbol===symbol),pip=m?Number(m.pip_size):NaN;
+    const precision=Number.isFinite(pip)&&pip>0?Math.max(0,Math.min(8,Math.round(-Math.log10(pip)))):2;
+    const str=Number(quote).toFixed(precision);
+    const digit=Number(str.slice(-1));
+    return Number.isInteger(digit)?digit:null;
+  }
+  function botEntrySignal(symbol,quote,epoch) {
+    const b=state.botEngine,c=b.config;if(!c||symbol!==c.market)return null;
+    const type=c.strategyType,ds=b.digits,n=c.lookback||3,barrier=c.barrier??2;
+    if(type==="CALL"||type==="PUT"){
+      const signal=state.candleSignal;
+      if(!signal||signal.symbol!==symbol||signal.direction!==type)return null;
+      return {key:symbol+":"+signal.candleEpoch+":"+type,direction:type};
+    }
+    if(type==="DIGITOVER"&&c.entryRule==="last3_each_lte_2" || type==="DIGITOVER"&&c.contractLabel==="Over 2"){
+      if(ds.length>=3&&ds.slice(-3).every(d=>d<=2))return {key:symbol+":"+epoch+":"+ds.slice(-3).join(""),direction:"DIGITOVER"};
+      return null;
+    }
+    if(type==="OVER_CUSTOM"||type==="DIGITOVER"){
+      if(ds.length>=n&&ds.slice(-n).every(d=>d>barrier))return {key:symbol+":"+epoch+":"+ds.slice(-n).join(""),direction:"DIGITOVER"};
+    } else if(type==="DIGITUNDER"){
+      if(ds.length>=n&&ds.slice(-n).every(d=>d<barrier))return {key:symbol+":"+epoch+":"+ds.slice(-n).join(""),direction:"DIGITUNDER"};
+    } else if(type==="DIGITEVEN"){
+      if(ds.length>=n&&ds.slice(-n).every(d=>d%2===1))return {key:symbol+":"+epoch+":"+ds.slice(-n).join(""),direction:"DIGITEVEN"};
+    } else if(type==="DIGITODD"){
+      if(ds.length>=n&&ds.slice(-n).every(d=>d%2===0))return {key:symbol+":"+epoch+":"+ds.slice(-n).join(""),direction:"DIGITODD"};
+    } else if(type==="DIGITMATCH"){
+      if(ds.length>=n&&ds.slice(-n).every(d=>d!==barrier))return {key:symbol+":"+epoch+":"+ds.slice(-n).join(""),direction:"DIGITMATCH"};
+    } else if(type==="DIGITDIFF"){
+      if(ds.length>=n&&ds.slice(-n).every(d=>d===barrier))return {key:symbol+":"+epoch+":"+ds.slice(-n).join(""),direction:"DIGITDIFF"};
+    }
+    return null;
+  }
+  function handleBotTick(symbol,quote,epoch) {
+    const b=state.botEngine;if(!b.running||b.paused||b.phase!=="monitoring"||!b.config||symbol!==b.config.market)return;
+    const tickKey=String(epoch||"")+":"+String(quote);
+    if(tickKey===b.lastTickKey)return;b.lastTickKey=tickKey;
+    if(!["CALL","PUT"].includes(b.config.strategyType)){
+      const digit=quoteLastDigit(symbol,quote);if(digit!==null){b.digits.push(digit);if(b.digits.length>20)b.digits.shift();}
+    }
+    if(!botAccountReady()){b.status="Paused automatically · demo connection or portfolio verification lost";b.paused=true;updateBotEngineUi();return;}
+    if(state.tradeInFlight||state.activeContractId||state.openContractIds.size||b.proposalRequestId||b.buyRequestId)return;
+    const signal=botEntrySignal(symbol,quote,epoch);if(!signal||signal.key===b.lastSignalKey)return;
+    b.lastSignalKey=signal.key;requestBotProposal(signal.direction,signal.key);
+  }
+  function requestBotProposal(direction,signalKey) {
+    const b=state.botEngine,c=b.config,ws=state.accountWs;
+    if(!b.running||b.paused||!botAccountReady()||!ws||ws.readyState!==WebSocket.OPEN)return;
+    const digit=["DIGITOVER","DIGITUNDER","DIGITMATCH","DIGITDIFF"].includes(direction);
+    const reqId=++state.requestId+7000;b.proposalRequestId=reqId;b.phase="quoting";b.status="Qualifying signal · requesting Deriv demo quote";updateBotEngineUi();
+    const request={proposal:1,amount:c.stake,basis:"stake",contract_type:direction,currency:c.currency,duration:c.duration,duration_unit:c.durationUnit,underlying_symbol:c.market,req_id:reqId};
+    if(digit)request.barrier=String(c.barrier??2);
+    try{ws.send(JSON.stringify(request));}catch(error){b.proposalRequestId=null;b.phase="monitoring";b.status="Quote request failed: "+error.message;updateBotEngineUi();}
+  }
+  function handleBotProposal(message,accountId) {
+    const b=state.botEngine;if(!b.proposalRequestId||message.req_id!==b.proposalRequestId)return false;
+    b.proposalRequestId=null;
+    if(!b.running||b.paused){b.phase="monitoring";b.status="Bot paused before quote completed";updateBotEngineUi();return true;}
+    const p=message.proposal||{},ask=Number(p.ask_price),ws=state.accountWs;
+    if(!p.id||!Number.isFinite(ask)||ask<=0||!ws||ws.readyState!==WebSocket.OPEN||!botAccountReady()){
+      b.phase="monitoring";b.status="Deriv returned an invalid quote or demo connection changed";updateBotEngineUi();return true;
+    }
+    const buyReq=++state.requestId+8000;b.buyRequestId=buyReq;b.phase="buying";b.status="Sending one demo purchase · "+b.config.market;
+    state.pendingBuyAccountId=accountId;state.pendingJournalEntry={time:Date.now(),market:b.config.market,direction:p.contract_type||b.config.contractType,stake:b.config.stake,currency:p.currency||b.config.currency,entryPrice:p.spot!=null?String(p.spot):null,exitPrice:null,botId:b.config.id,botName:b.config.name};
+    state.tradeInFlight=true;state.buyRequestId=buyReq;updateBotEngineUi();
+    try{ws.send(JSON.stringify({buy:p.id,price:ask,req_id:buyReq}));}
+    catch(error){state.buyRequestId=null;state.tradeInFlight=false;state.pendingJournalEntry=null;b.buyRequestId=null;b.phase="monitoring";b.status="Demo purchase send failed: "+error.message;updateBotEngineUi();}
+    return true;
+  }
+  function handleBotBuyResult(message) {
+    const b=state.botEngine;if(!b.buyRequestId||message.req_id!==b.buyRequestId)return;
+    b.buyRequestId=null;
+    if(message.error){b.phase="monitoring";b.status="Deriv rejected bot purchase: "+(message.error.message||"unknown error");updateBotEngineUi();return;}
+    const id=Number(message.buy?.contract_id);
+    if(Number.isSafeInteger(id)&&id>0){b.contractId=id;b.phase="open";b.status="Demo contract #"+id+" open · waiting for settlement";updateBotEngineUi();}
+  }
+  function handleBotBuyError(message) {
+    const b=state.botEngine;if(!b.buyRequestId||message.req_id!==b.buyRequestId)return;
+    b.buyRequestId=null;b.phase="monitoring";b.status="Demo purchase rejected: "+(message.error?.message||"unknown error");updateBotEngineUi();
+  }
+  function handleBotSettlement(entry,profit) {
+    const b=state.botEngine;if(!entry?.botId||!b.config||entry.botId!==b.config.id)return;
+    b.contractId=null;
+    if(b.trades>=b.maxTrades){b.running=false;b.phase="stopped";b.status="Trade limit reached";}
+    else if(!b.running){b.phase="stopped";b.status="Stopped · existing position settled";}
+    else {b.phase="monitoring";b.status="Settled · waiting for next distinct signal";}
+    if(b.losses>=3)b.status+=" · caution: 3 consecutive account losses";
+    updateBotEngineUi();
   }
 
   function startScanner() {
@@ -1424,6 +1590,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     const now=Math.floor(Date.now()/1000);
     const candles=state.candleHistory.filter(c=>c.epoch+60<=now);
     if (candles.length<55) {
+      state.candleSignal = null;
       el("candleTrendValue").textContent="Collecting";
       el("candleTrendState").textContent=candles.length+" completed 1-minute candles · need 55";
       el("candleMomentumValue").textContent="—";
@@ -1476,6 +1643,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     const bearishPullback=bearTouchedEma && bearClosedBelowEma && bearCandle && bearBreakdown;
     const longReady=rising && bullishPullback && rsi>50 && rsi<70 && last.close<resistance;
     const shortReady=falling && bearishPullback && rsi<50 && rsi>30 && last.close>support;
+    state.candleSignal = { symbol:state.selected, direction:longReady?"CALL":shortReady?"PUT":null, candleEpoch:last.epoch, close:last.close, ema20, ema50, rsi };
     const missingChecks=[];
     if (!rising && !falling) {
       if (!emaBullAligned && !emaBearAligned) missingChecks.push("EMA20/EMA50 crossover alignment");
@@ -1940,6 +2108,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
             el("priceTime").textContent = "Live price via authenticated Deriv account feed · " +
               (message.tick.epoch ? new Date(Number(message.tick.epoch) * 1000).toLocaleTimeString() : new Date().toLocaleTimeString());
             if (state.scannerSymbols.has(state.accountTickSymbol)) updateScanner(state.accountTickSymbol, fallbackQuote);
+            handleBotTick(state.accountTickSymbol, fallbackQuote, message.tick.epoch);
             showError("");
             addTick(fallbackQuote, message.tick.epoch);
             if (message.subscription && message.subscription.id) state.accountTickSubscription = message.subscription.id;
