@@ -1148,7 +1148,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
 
   function botStatusText(extra) {
     const b=state.botEngine;
-    return (b.config?.name||"Bot")+" · "+(extra||b.status)+" · "+b.trades+"/"+b.maxTrades+" trades · W "+b.wins+" / L "+b.losses+" · net "+b.net.toFixed(2);
+    return (b.config?.name||"Bot")+" · "+(extra||b.status)+" · "+b.trades+"/"+b.maxTrades+" trade alert · W "+b.wins+" / L "+b.losses+" · net "+b.net.toFixed(2);
   }
   function updateBotEngineUi(message) {
     const b=state.botEngine;
@@ -1300,9 +1300,11 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     const b=state.botEngine;if(!b.proposalRequestId||message.req_id!==b.proposalRequestId)return false;
     clearTimeout(b.proposalTimer);b.proposalTimer=null;b.proposalRequestId=null;
     if(!b.running||b.paused){b.phase="monitoring";b.status="Bot paused before quote completed";updateBotEngineUi();return true;}
-    const p=message.proposal||{},ask=Number(p.ask_price),ws=state.accountWs;
-    if(!p.id||!Number.isFinite(ask)||ask<=0||!ws||ws.readyState!==WebSocket.OPEN||!botAccountReady()){
-      b.paused=true;b.phase="monitoring";b.status="Deriv returned an invalid quote or demo connection changed · paused for review";updateBotEngineUi();return true;
+    const p=message.proposal||{},ask=Number(p.ask_price),payout=Number(p.payout),ws=state.accountWs;
+    if(!p.id||!Number.isFinite(ask)||ask<=0||!Number.isFinite(payout)||payout<=ask||!ws||ws.readyState!==WebSocket.OPEN||!botAccountReady()){
+      if(Number.isFinite(ask)&&ask>0&&Number.isFinite(payout)&&payout<=ask){if(b.pendingSignalKey)b.marketSignalKeys.delete(b.pendingMarket);b.phase="monitoring";b.status="Quote skipped · potential payout does not exceed stake; waiting for another qualifying quote";}
+      else {b.paused=true;b.phase="monitoring";b.status="Deriv returned an incomplete quote or demo connection changed · paused for review";}
+      updateBotEngineUi();return true;
     }
     const buyReq=++state.requestId+8000;b.buyRequestId=buyReq;b.phase="buying";b.status="Sending one demo purchase · "+b.config.market;
     state.pendingBuyAccountId=accountId;state.pendingJournalEntry={time:Date.now(),market:b.pendingMarket||b.config.market,direction:p.contract_type||b.config.contractType,stake:b.config.stake,currency:p.currency||b.config.currency,entryPrice:p.spot!=null?String(p.spot):null,exitPrice:null,stopLoss:Number(b.config.stopLoss||0),botId:b.config.id,botName:b.config.name,accountId:accountId,duration:b.config.duration,durationUnit:b.config.durationUnit};
