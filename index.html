@@ -461,7 +461,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
         </div>
       </div>
       <div class="small" id="riskSummary" aria-live="polite" style="margin-top:8px">Stop loss: $2.00 · Target profit: $2.00 · 3 consecutive losses trigger a warning; trading remains available.</div>
-      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px"><div><label class="small" for="manualContractType">CONTRACT TYPE</label><select class="search" id="manualContractType"><option value="CALL">Rise</option><option value="PUT">Fall</option><option value="DIGITOVER">Over</option><option value="DIGITUNDER">Under</option><option value="DIGITMATCH">Matches (manual rule)</option><option value="MATCH_FREQUENCY">Cooper Match Bot · Frequency</option><option value="DIGITDIFF">Differs</option><option value="DIGITEVEN">Even</option><option value="DIGITODD">Odd</option></select></div><div><label class="small" for="manualPrediction">BARRIER / PREDICTION DIGIT</label><input class="search" id="manualPrediction" type="number" min="0" max="9" step="1" value="2"></div></div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:15px"><button class="btn primary" id="quoteRiseBtn" type="button" disabled>Get selected contract quote</button><button class="btn" id="quoteFallBtn" type="button" disabled style="display:none">Get Fall quote</button></div>
+      <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px"><div><label class="small" for="manualContractType">CONTRACT TYPE</label><select class="search" id="manualContractType"><option value="CALL">Rise</option><option value="PUT">Fall</option><option value="DIGITOVER">Over</option><option value="DIGITUNDER">Under</option><option value="DIGITMATCH">Matches (manual rule)</option><option value="DIGITDIFF">Differs</option><option value="DIGITEVEN">Even</option><option value="DIGITODD">Odd</option></select></div><div><label class="small" for="manualPrediction">BARRIER / PREDICTION DIGIT</label><input class="search" id="manualPrediction" type="number" min="0" max="9" step="1" value="2"></div></div><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:15px"><button class="btn primary" id="quoteRiseBtn" type="button" disabled>Get selected contract quote</button><button class="btn" id="quoteFallBtn" type="button" disabled style="display:none">Get Fall quote</button></div>
       <div class="card" style="margin-top:14px;background:#0b0e15">
         <div class="small">LATEST QUOTE</div>
         <div class="metric" id="quotePrice">—</div>
@@ -780,7 +780,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       const saved = JSON.parse(localStorage.getItem(journalStorageKey(accountId)) || "[]");
       state.journalEntries = Array.isArray(saved) ? saved.filter(x => x && x.contractId).slice(0, 500) : [];
     } catch { state.journalEntries = []; }
-    renderTradeJournal(accountId);
+    renderTradeJournal(accountId);renderMatchBotTransactions();
   }
 
   function saveTradeJournal(accountId) {
@@ -792,7 +792,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   function renderMatchBotTransactions(){
     const body=el("matchBotTransactionRows"),foot=el("matchBotTransactionTotal");if(!body)return;
     const entries=(state.journalEntries||[]).filter(x=>String(x.botId||"").startsWith("match-bot-live-")||String(x.botName||"")==="Cooper Match Bot").sort((a,b)=>Number(b.time||0)-Number(a.time||0));
-    const settled=entries.filter(x=>x.profit!==null&&x.profit!==undefined&&x.profit!==""&&Number.isFinite(Number(x.profit)));
+    const settled=entries.filter(x=>["WON","LOST","SOLD","EXPIRED"].includes(String(x.status||"").toUpperCase())&&x.profit!==null&&x.profit!==undefined&&x.profit!==""&&Number.isFinite(Number(x.profit)));
     const profit=settled.reduce((sum,x)=>sum+(Number(x.profit)>0?Number(x.profit):0),0);
     const loss=settled.reduce((sum,x)=>sum+(Number(x.profit)<0?Math.abs(Number(x.profit)):0),0),net=profit-loss;
     if(foot)foot.innerHTML="<tr><td colspan='4'>TOTAL PROFIT $"+profit.toFixed(2)+" · TOTAL LOSS $"+loss.toFixed(2)+" · NET "+(net<0?"-":"")+"$"+Math.abs(net).toFixed(2)+"</td></tr>";
@@ -1351,7 +1351,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       updateBotEngineUi();return true;
     }
     const buyReq=++state.requestId+8000;b.buyRequestId=buyReq;b.phase="buying";b.status="Sending one demo purchase · "+b.config.market;
-    state.pendingBuyAccountId=accountId;state.pendingJournalEntry={time:Date.now(),market:b.pendingMarket||b.config.market,direction:p.contract_type||b.config.contractType,stake:b.config.stake,currency:p.currency||b.config.currency,entryPrice:p.spot!=null?String(p.spot):null,exitPrice:null,stopLoss:Number(b.config.stopLoss||0),botId:b.config.id,botName:b.config.name,accountId:accountId,duration:b.config.duration,durationUnit:b.config.durationUnit};
+    state.pendingBuyAccountId=accountId;state.pendingJournalEntry={time:Date.now(),market:b.pendingMarket||b.config.market,direction:p.contract_type||b.config.contractType,stake:b.config.stake,currency:p.currency||b.config.currency,entryPrice:p.spot!=null?String(p.spot):null,exitPrice:null,stopLoss:Number(b.config.stopLoss||0),botId:b.config.id,botName:b.config.name,botSource:b.config.id&&String(b.config.id).startsWith("match-bot-live-")?"free-bots":(b.config.source||"bot-builder"),accountId:accountId,duration:b.config.duration,durationUnit:b.config.durationUnit};
     state.tradeInFlight=true;state.buyRequestId=buyReq;updateBotEngineUi();
     try{ws.send(JSON.stringify({buy:p.id,price:ask,req_id:buyReq}));b.buyTimer=setTimeout(()=>{if(b.buyRequestId===buyReq){b.running=false;b.phase="unknown";b.status="Purchase status unknown · do not retry; verify Deriv open positions";updateBotEngineUi();}},12000);}
     catch(error){state.buyRequestId=null;state.tradeInFlight=false;state.pendingJournalEntry=null;state.pendingBuyAccountId=null;b.buyRequestId=null;b.phase="monitoring";b.status="Demo purchase send failed: "+error.message;updateBotEngineUi();}
@@ -2682,7 +2682,6 @@ state.pendingBuyAccountId = el("accountSelect").value;
   }
   const BUILDER_CONTRACTS = {
     DIGITOVER: {label:"Over 2", rule:"The last 3 consecutive digits must each be 0, 1 or 2.", defaultBarrier:2, barrier:false, fixedLookback:3, apiType:"DIGITOVER"},
-    MATCH_FREQUENCY: {label:"Cooper Match Bot · Frequency + Confirmation", rule:"Wait for the selected tick sample. The same unique most-frequent digit must lead in both halves and meet the minimum appearance count; then buy Matches on that digit.", barrier:false, apiType:"DIGITMATCH"},
     OVER_CUSTOM: {label:"Over (custom barrier)", rule:"All last {n} digits must be greater than barrier {b}.", defaultBarrier:2, barrier:true, apiType:"DIGITOVER"},
     CALL: {label:"Rise", rule:"EMA 20 must be above and rising with EMA 50, price must pull back to EMA 20, close bullish above EMA 20, and RSI must be above 50.", barrier:false, apiType:"CALL"},
     PUT: {label:"Fall", rule:"EMA 20 must be below and falling with EMA 50, price must pull back to EMA 20, close bearish below EMA 20, and RSI must be below 50.", barrier:false, apiType:"PUT"},
