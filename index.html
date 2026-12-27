@@ -462,13 +462,14 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
             <option value="DIGITMATCH">Matches</option><option value="DIGITDIFF">Differs</option>
             <option value="DIGITUNDER">Under</option>
           </select><div class="small" id="builderContractHelp">Over 2 · buy only after the last 3 digits are each 0, 1 or 2.</div></div>
-          <div class="builder-field"><label class="small" for="builderDuration">CONTRACT DURATION</label><input id="builderDuration" value="1 tick" readonly><div class="small">Fixed at 1 tick for every contract type.</div></div>
+          <div class="builder-field"><label class="small" for="builderDuration">CONTRACT DURATION</label><div style="display:flex;gap:8px"><input id="builderDuration" type="number" min="1" max="10" step="1" value="1"><select id="builderDurationUnit" aria-label="Duration unit"><option value="t">Ticks</option><option value="m">Minutes</option></select></div><div class="small" id="builderDurationHelp">Digit contracts use ticks. Rise/Fall use minutes, subject to Deriv contract limits.</div></div>
           <div class="builder-field" id="builderBarrierField"><label class="small" for="builderBarrier">DIGIT BARRIER / PREDICTION</label><input id="builderBarrier" type="number" min="0" max="9" step="1" value="2"><div class="small">Used by Over, Under, Matches and Differs.</div></div>
           <div class="builder-field"><label class="small" for="builderLookback">ENTRY CHECK LOOKBACK</label><input id="builderLookback" type="number" min="1" max="10" step="1" value="3"><div class="small">Number of recent digits checked by this strategy, not contract duration.</div></div>
           <div class="builder-field"><label class="small" for="builderStake">STAKE PER TRADE (USD)</label><input id="builderStake" type="number" min="0.01" step="any" value="0.50"></div>
           <div class="builder-field"><label class="small" for="builderTakeProfit">DAILY TAKE PROFIT (USD)</label><input id="builderTakeProfit" type="number" min="0.01" step="any" value="5.00"></div>
           <div class="builder-field"><label class="small" for="builderStopLoss">DAILY STOP LOSS (USD)</label><input id="builderStopLoss" type="number" min="0.01" step="any" value="5.00"></div>
           <div class="builder-field"><label class="small" for="builderLossWarning">CONSECUTIVE-LOSS WARNING</label><input id="builderLossWarning" type="number" min="1" max="20" step="1" value="3"></div>
+          <div class="builder-field"><label class="small" for="builderMaxTrades">MAXIMUM TRADES PER RUN</label><input id="builderMaxTrades" type="number" min="1" max="50" step="1" value="10"></div>
           <div class="builder-field"><label class="small" for="builderPreset">STRATEGY</label><input id="builderPreset" value="Three digits ≤ 2 → Over 2" readonly></div>
         </div>
         <div class="small" style="margin-top:10px">Daily TP/SL and the loss count are warning thresholds, not automatic locks. One open contract at a time remains enabled as a duplicate-order safety check.</div>
@@ -478,7 +479,8 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
         </div>
         <div class="small" id="builderEntrySummary" aria-live="polite" style="margin-top:9px">Over 2: all last 3 digits must each be 0, 1 or 2.</div>
         <div class="builder-actions">
-          <button class="btn primary" id="saveBuilderStrategy" type="button">Save strategy</button>
+          <button class="btn primary" id="runBuilderStrategy" type="button">▶ Run demo bot</button>
+          <button class="btn" id="saveBuilderStrategy" type="button">Save strategy</button>
           <button class="btn" id="resetBuilderStrategy" type="button">Reset form</button>
         </div>
         <div class="small" id="builderMessage" aria-live="polite" style="margin-top:12px">Strategies are saved only in this browser on this device.</div>
@@ -486,7 +488,8 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       <div class="card">
         <div class="section-head"><h3>Saved strategies</h3><span class="small" id="savedStrategyCount">0 saved</span></div>
         <div id="savedStrategyList"><div class="builder-empty">No saved strategies yet. Create one to get started.</div></div>
-        <div class="notice">PAPER / SETUP ONLY · This builder stores strategy settings. It does not execute trades. Any future execution feature must be separately tested and explicitly enabled for demo accounts.</div>
+        <div class="card" style="margin-top:12px"><div class="small">BOT EXECUTION</div><div class="metric" id="builderBotStatus" style="font-size:16px;margin-top:8px">Idle · connect a verified DEMO account to run</div><div class="small" style="margin-top:8px">Live bot activity and completed contracts are recorded in the Transactions &amp; Trade Journal.</div><div class="builder-actions"><button class="btn" id="builderPauseBot" type="button" disabled>Pause bot</button><button class="btn" id="builderStopBot" type="button" disabled>Stop bot</button><a class="btn" href="#journal">View transactions</a></div></div>
+        <div class="notice">DEMO ONLY · Real-account automated purchases are disabled. A bot can only start after the selected verified DEMO account is connected.</div>
       </div>
     </div>
   </section>
@@ -1100,6 +1103,10 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     if(stop)stop.disabled=!b.running&&!b.contractId&&!b.buyRequestId;
     const bulkPause=el("bulkPause"),bulkStop=el("bulkStop");if(bulkPause){bulkPause.disabled=!b.running;bulkPause.textContent=b.paused?"Resume batch":"Pause batch";}if(bulkStop)bulkStop.disabled=!b.running&&!b.contractId&&!b.buyRequestId;
     if(el("bulkOutput")&&b.config?.name==="Bulk Trader")el("bulkOutput").textContent=status;
+    if(el("builderBotStatus"))el("builderBotStatus").textContent=String(b.config?.id||"").startsWith("builder-")?status:(b.running?"Another bot is active · "+status:"Idle · "+status);
+    const builderPause=el("builderPauseBot"),builderStop=el("builderStopBot");
+    if(builderPause){builderPause.disabled=!b.running;builderPause.textContent=b.paused?"Resume bot":"Pause bot";}
+    if(builderStop)builderStop.disabled=!b.running&&!b.contractId&&!b.buyRequestId;
     if(el("builderMessage")&&String(b.config?.id||"").startsWith("builder-"))el("builderMessage").textContent=status;
   }
   function botAccountReady() {
@@ -2518,13 +2525,13 @@ state.pendingBuyAccountId = el("accountSelect").value;
       const meta = document.createElement("small");
       const markets = Array.isArray(item.markets) && item.markets.length ? item.markets : [item.market || "R_100"];
       const contractNames = {CALL:"Rise",PUT:"Fall",DIGITEVEN:"Even",DIGITODD:"Odd",DIGITMATCH:"Matches",DIGITDIFF:"Differs",DIGITOVER:"Over",DIGITUNDER:"Under"};
-      meta.textContent = markets.join(", ") + " · " + (item.contractLabel || contractNames[item.contractType] || "Over 2") + (["DIGITOVER","DIGITUNDER","DIGITMATCH","DIGITDIFF"].includes(item.contractType) && item.strategyType !== "DIGITOVER" ? " · digit " + (item.barrier ?? 2) : "") + " · 1 tick · $" + Number(item.stake || 0).toFixed(2);
+      meta.textContent = markets.join(", ") + " · " + (item.contractLabel || contractNames[item.contractType] || "Over 2") + (["DIGITOVER","DIGITUNDER","DIGITMATCH","DIGITDIFF"].includes(item.contractType) && item.strategyType !== "DIGITOVER" ? " · digit " + (item.barrier ?? 2) : "") + " · " + Number(item.duration || 1) + " " + ((item.durationUnit || "t") === "m" ? "min" : "ticks") + " · " + Number(item.maxTrades || 10) + " max trades · $" + Number(item.stake || 0).toFixed(2);
       details.append(title, meta);
       const actions = document.createElement("div");
       actions.style.cssText = "display:flex;gap:6px;flex-shrink:0";
       const start = document.createElement("button");
        start.className = "btn primary"; start.type = "button"; start.textContent = "Start demo";
-       start.addEventListener("click", () => startBotEngine({...item,id:"builder-"+item.id,name:item.name,markets:(Array.isArray(item.markets)&&item.markets.length?item.markets:[item.market||"R_100"]),market:(Array.isArray(item.markets)&&item.markets[0])||item.market,strategyType:item.strategyType||item.contractType,contractType:item.contractType,entryRule:(item.conditions||[]).includes("last3_each_lte_2")?"last3_each_lte_2":item.entryRule,entryRuleKey:item.entryRuleKey||(item.strategyType==="DIGITMATCH"?"last_n_equal_barrier":item.strategyType==="DIGITDIFF"?"last_n_not_equal_barrier":null),maxTrades:10,durationUnit:["CALL","PUT"].includes(item.contractType)?"m":"t",duration:1}));
+       start.addEventListener("click", () => startBotEngine({...item,id:"builder-"+item.id,name:item.name,markets:(Array.isArray(item.markets)&&item.markets.length?item.markets:[item.market||"R_100"]),market:(Array.isArray(item.markets)&&item.markets[0])||item.market,strategyType:item.strategyType||item.contractType,contractType:item.contractType,entryRule:(item.conditions||[]).includes("last3_each_lte_2")?"last3_each_lte_2":item.entryRule,entryRuleKey:item.entryRuleKey||(item.strategyType==="DIGITMATCH"?"last_n_equal_barrier":item.strategyType==="DIGITDIFF"?"last_n_not_equal_barrier":null),maxTrades:Number(item.maxTrades||10),durationUnit:item.durationUnit||(["CALL","PUT"].includes(item.contractType)?"m":"t"),duration:Number(item.duration||1)}));
        const load = document.createElement("button");
       load.className = "btn";
       load.type = "button";
@@ -2566,7 +2573,14 @@ state.pendingBuyAccountId = el("accountSelect").value;
     const barrierField = el("builderBarrierField");
     barrierField.style.display = config.barrier ? "" : "none";
     if (config.defaultBarrier != null && !el("builderBarrier").dataset.userEdited) el("builderBarrier").value = String(config.defaultBarrier);
-    el("builderContractHelp").textContent = config.label + " · contract duration is fixed at 1 tick.";
+    const trendContract = type === "CALL" || type === "PUT";
+    const durationUnit = el("builderDurationUnit");
+    durationUnit.value = trendContract ? "m" : "t";
+    [...durationUnit.options].forEach(option => { option.disabled = trendContract ? option.value !== "m" : option.value !== "t"; });
+    el("builderDuration").max = trendContract ? "60" : "10";
+    el("builderDuration").value = String(Math.max(1, Math.min(Number(el("builderDuration").value) || 1, trendContract ? 60 : 10)));
+    el("builderDurationHelp").textContent = trendContract ? "Rise/Fall duration is in minutes. Deriv may reject durations outside the selected market's contract range." : "Digit contracts use ticks. Choose 1–10 ticks.";
+    el("builderContractHelp").textContent = config.label + " · " + (trendContract ? "uses completed 1-minute candle confirmation." : "uses tick-based entry conditions.");
     const lookback = config.fixedLookback || Math.max(1, Math.min(10, Number(el("builderLookback").value) || 3));
     el("builderLookback").disabled = Boolean(config.fixedLookback);
     if (config.fixedLookback) el("builderLookback").value = String(config.fixedLookback);
@@ -2584,7 +2598,8 @@ state.pendingBuyAccountId = el("accountSelect").value;
     const savedType = item.strategyType || item.contractType;
     const type = BUILDER_CONTRACTS[savedType] ? savedType : "DIGITOVER";
     el("builderContractType").value = type;
-    el("builderDuration").value = "1 tick";
+    el("builderDuration").value = String(item.duration || 1);
+    el("builderDurationUnit").value = item.durationUnit || (["CALL","PUT"].includes(type) ? "m" : "t");
     el("builderBarrier").value = String(item.barrier ?? BUILDER_CONTRACTS[type].defaultBarrier ?? 2);
     el("builderBarrier").dataset.userEdited = "true";
     el("builderLookback").value = String(item.lookback || 3);
@@ -2592,6 +2607,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
     el("builderTakeProfit").value = String(item.takeProfit || 5);
     el("builderStopLoss").value = String(item.stopLoss || 5);
     el("builderLossWarning").value = String(item.lossWarning || 3);
+    el("builderMaxTrades").value = String(item.maxTrades || 10);
     el("builderRules").querySelectorAll('input[type="checkbox"]').forEach(box => { box.checked = box.value === "no_duplicate" ? true : (Array.isArray(item.conditions) && item.conditions.includes(box.value)); });
     updateBuilderContractFields();
     el("builderMessage").textContent = "Loaded " + item.name + ". This is a saved setup only; it does not start a bot or place a trade.";
@@ -2601,7 +2617,8 @@ state.pendingBuyAccountId = el("accountSelect").value;
     el("builderName").value = "Cooper Over 2";
     populateBuilderMarkets([state.selected || "R_100"]);
     el("builderContractType").value = "DIGITOVER";
-    el("builderDuration").value = "1 tick";
+    el("builderDuration").value = "1";
+    el("builderDurationUnit").value = "t";
     el("builderBarrier").value = "2";
     delete el("builderBarrier").dataset.userEdited;
     el("builderLookback").value = "3";
@@ -2609,6 +2626,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
     el("builderTakeProfit").value = "5.00";
     el("builderStopLoss").value = "5.00";
     el("builderLossWarning").value = "3";
+    el("builderMaxTrades").value = "10";
     el("builderRules").querySelectorAll('input[type="checkbox"]').forEach(box => { box.checked = true; });
     updateBuilderContractFields();
     el("builderMessage").textContent = "Form reset. No trade was executed.";
@@ -2622,15 +2640,21 @@ state.pendingBuyAccountId = el("accountSelect").value;
     const takeProfit = Number(el("builderTakeProfit").value);
     const stopLoss = Number(el("builderStopLoss").value);
     const lossWarning = Number(el("builderLossWarning").value);
+    const maxTrades = Number(el("builderMaxTrades").value);
+    const duration = Number(el("builderDuration").value);
+    const durationUnit = el("builderDurationUnit").value;
     const lookback = config && config.fixedLookback ? config.fixedLookback : Number(el("builderLookback").value);
     const barrier = Number(el("builderBarrier").value);
     if (!name || !markets.length || !markets.every(m => /^[A-Z0-9_]+$/.test(m)) ||
         !config || !Number.isInteger(lookback) || lookback < 1 || lookback > 10 ||
         (config.barrier && (!Number.isInteger(barrier) || barrier < 0 || barrier > 9)) ||
-        !Number.isFinite(stake) || stake < 0.01 ||
-        !Number.isFinite(takeProfit) || takeProfit <= 0 ||
-        !Number.isFinite(stopLoss) || stopLoss <= 0 ||
-        !Number.isInteger(lossWarning) || lossWarning < 1 || lossWarning > 20) {
+        !Number.isFinite(stake) || stake < 0.35 || stake > 10 ||
+        !Number.isFinite(takeProfit) || takeProfit < 0 || takeProfit > 10000 ||
+        !Number.isFinite(stopLoss) || stopLoss < 0 || stopLoss > 10000 ||
+        !Number.isInteger(lossWarning) || lossWarning < 1 || lossWarning > 20 ||
+        !Number.isInteger(maxTrades) || maxTrades < 1 || maxTrades > 50 ||
+        !Number.isInteger(duration) || duration < 1 || duration > ((contractType === "CALL" || contractType === "PUT") ? 60 : 10) ||
+        durationUnit !== ((contractType === "CALL" || contractType === "PUT") ? "m" : "t")) {
       el("builderMessage").textContent = "Check the strategy name, markets, lookback (1–10), digit barrier (0–9 where needed), stake, daily warning limits and loss warning.";
       return;
     }
@@ -2642,7 +2666,7 @@ state.pendingBuyAccountId = el("accountSelect").value;
       entryRuleKey: contractType==="DIGITMATCH"?"last_n_equal_barrier":contractType==="DIGITDIFF"?"last_n_not_equal_barrier":contractType==="DIGITOVER"?"last3_each_lte_2":null,
       direction: config.apiType || contractType, barrier: config.barrier ? barrier : (contractType === "DIGITOVER" ? 2 : null),
       lookback, entryRule: builderEntryText(contractType, lookback, barrier),
-      duration: 1, durationUnit: "t", stake, takeProfit, stopLoss, lossWarning,
+      duration, durationUnit, maxTrades, stake, takeProfit, stopLoss, lossWarning,
       riskMode: "warning_only", maxOpenContracts: 1,
       preset: contractType.toLowerCase() + "_custom_entry", conditions, savedAt: Date.now()
     };
@@ -2651,11 +2675,62 @@ state.pendingBuyAccountId = el("accountSelect").value;
     try {
       localStorage.setItem(BUILDER_STORAGE_KEY, JSON.stringify(items.slice(0, 30)));
       renderBuilderStrategies();
-      el("builderMessage").textContent = "Saved " + config.label + " with its own entry condition and a 1-tick contract. This only saves the setup; it does not execute trades.";
+      el("builderMessage").textContent = "Saved " + config.label + " with your selected duration and risk settings. Saving does not start the bot.";
     } catch {
       el("builderMessage").textContent = "Could not save. Check available browser storage and try again.";
     }
   });
+  el("runBuilderStrategy").addEventListener("click", () => {
+    const name = el("builderName").value.trim();
+    const markets = selectedBuilderMarkets();
+    const type = el("builderContractType").value;
+    const spec = BUILDER_CONTRACTS[type];
+    const stake = Number(el("builderStake").value);
+    const barrier = Number(el("builderBarrier").value);
+    const lookback = spec && spec.fixedLookback ? spec.fixedLookback : Number(el("builderLookback").value);
+    const duration = Number(el("builderDuration").value);
+    const durationUnit = el("builderDurationUnit").value;
+    const maxTrades = Number(el("builderMaxTrades").value);
+    const takeProfit = Number(el("builderTakeProfit").value);
+    const stopLoss = Number(el("builderStopLoss").value);
+    const lossWarning = Number(el("builderLossWarning").value);
+    const trendContract = type === "CALL" || type === "PUT";
+    if (!name || !markets.length || !spec || !Number.isFinite(stake) || stake < 0.35 || stake > 10 ||
+        !Number.isInteger(duration) || duration < 1 || duration > (trendContract ? 60 : 10) ||
+        durationUnit !== (trendContract ? "m" : "t") ||
+        !Number.isInteger(maxTrades) || maxTrades < 1 || maxTrades > 50 ||
+        !Number.isFinite(takeProfit) || takeProfit < 0 || takeProfit > 10000 ||
+        !Number.isFinite(stopLoss) || stopLoss < 0 || stopLoss > 10000 ||
+        !Number.isInteger(lossWarning) || lossWarning < 1 || lossWarning > 20 ||
+        !Number.isInteger(lookback) || lookback < 1 || lookback > 10 ||
+        (spec.barrier && (!Number.isInteger(barrier) || barrier < 0 || barrier > 9))) {
+      el("builderMessage").textContent = "Check all settings. Stake: $0.35–$10; duration: valid ticks/minutes; trades: 1–50; digit barrier: 0–9; loss warning: 1–20.";
+      return;
+    }
+    if (trendContract && markets.length > 1) {
+      el("builderMessage").textContent = "Rise/Fall currently supports one market per bot. Select one market for this strategy.";
+      return;
+    }
+    const apiType = spec.apiType || type;
+    const config = {
+      id: "builder-live-" + Date.now(), name, markets, market: markets[0],
+      strategyType: type, contractType: apiType, contractLabel: spec.label,
+      entryRule: type === "DIGITOVER" ? "last3_each_lte_2" : builderEntryText(type, lookback, barrier),
+      entryRuleKey: type === "DIGITMATCH" ? "last_n_equal_barrier" : type === "DIGITDIFF" ? "last_n_not_equal_barrier" : null,
+      barrier: spec.barrier ? barrier : (type === "DIGITOVER" ? 2 : null),
+      lookback, duration, durationUnit, stake, takeProfit, stopLoss, lossWarning, maxTrades,
+      riskMode: "warning_only"
+    };
+    const started = startBotEngine(config);
+    if (started) {
+      el("builderMessage").textContent = "Demo bot started. It is monitoring your selected markets and will request a trade only when its entry rule qualifies.";
+      document.getElementById("journal").scrollIntoView({behavior:"smooth",block:"start"});
+    } else {
+      el("builderMessage").textContent = el("builderBotStatus").textContent || "Bot did not start. Check the demo connection and selected markets.";
+    }
+  });
+  el("builderPauseBot").addEventListener("click", pauseBotEngine);
+  el("builderStopBot").addEventListener("click", stopBotEngine);
   el("builderContractType").addEventListener("change", () => {
     delete el("builderBarrier").dataset.userEdited;
     updateBuilderContractFields();
