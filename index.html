@@ -524,7 +524,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
         <div class="builder-field"><label class="small" for="builderDuration">DURATION</label><div class="bb-inline"><input id="builderDuration" type="number" min="1" max="10" step="1" value="1"><select id="builderDurationUnit" aria-label="Duration unit"><option value="t">Ticks</option><option value="m">Minutes</option></select></div><span id="builderDurationHelp" hidden>Digit contracts use ticks. Rise/Fall use minutes.</span></div>
         <div class="builder-field" id="builderBarrierField"><label class="small" for="builderBarrier">BARRIER</label><select id="builderBarrier" aria-label="Digit barrier"><option value="0">0</option><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select></div>
         <div class="builder-field"><label class="small" for="builderLookback">LOOKBACK</label><select id="builderLookback" aria-label="Entry check lookback"><option value="1">1 digit</option><option value="2">2 digits</option><option value="3" selected>3 digits</option><option value="4">4 digits</option><option value="5">5 digits</option><option value="6">6 digits</option><option value="7">7 digits</option><option value="8">8 digits</option><option value="9">9 digits</option><option value="10">10 digits</option></select></div>
-        <div class="builder-field"><label class="small" for="builderMaxTrades">MAX TRADES</label><input id="builderMaxTrades" type="number" min="1" max="50" step="1" value="10"></div>
+        <div class="builder-field"><label class="small" for="builderMaxTrades">TRADE ALERT AT</label><input id="builderMaxTrades" type="number" min="1" max="50" step="1" value="10"></div>
         <div class="builder-field"><label class="small" for="builderTakeProfit">TAKE PROFIT (USD)</label><input id="builderTakeProfit" type="number" min="0" max="10000" step="0.01" value="5.00"></div>
         <div class="builder-field"><label class="small" for="builderStopLoss">STOP LOSS (USD)</label><input id="builderStopLoss" type="number" min="0" max="10000" step="0.01" value="5.00"></div>
         <div class="builder-field"><label class="small" for="builderLossWarning">LOSS WARNING</label><input id="builderLossWarning" type="number" min="1" max="20" step="1" value="3"></div>
@@ -1326,8 +1326,8 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   function handleBotSettlement(entry,profit) {
     const b=state.botEngine;if(!entry?.botId||!b.config||entry.botId!==b.config.id)return;
     b.contractId=null;
-    if(b.trades>=b.maxTrades){b.running=false;b.phase="stopped";b.status="Trade limit reached";}
-    else if(!b.running){b.phase="stopped";b.status="Stopped · existing position settled";}
+    if(!b.running){b.phase="stopped";b.status="Stopped · existing position settled";}
+    else if(b.trades>=b.maxTrades){b.phase="monitoring";b.status="Trade alert reached ("+b.trades+") · bot remains active until manually paused or stopped";}
     else {b.phase="monitoring";b.status="Settled · waiting for next distinct signal";}
     if(b.consecutiveLosses>=Number(b.config.lossWarning||3))b.status+=" · caution: "+b.consecutiveLosses+" consecutive bot losses; bot remains active";
     if(Number(b.config.stopLoss)>0&&b.net<=-Number(b.config.stopLoss))b.status+=" · stop-loss warning reached; bot remains available";
@@ -2685,11 +2685,11 @@ state.pendingBuyAccountId = el("accountSelect").value;
     el("builderBarrier").value = String(item.barrier ?? BUILDER_CONTRACTS[type].defaultBarrier ?? 2);
     el("builderBarrier").dataset.userEdited = "true";
     el("builderLookback").value = String(item.lookback || 3);
-    el("builderStake").value = String(item.stake || 0.5);
-    el("builderTakeProfit").value = String(item.takeProfit || 5);
-    el("builderStopLoss").value = String(item.stopLoss || 5);
+    el("builderStake").value = String(item.stake ?? 0.5);
+    el("builderTakeProfit").value = String(item.takeProfit ?? 5);
+    el("builderStopLoss").value = String(item.stopLoss ?? 5);
     el("builderLossWarning").value = String(item.lossWarning || 3);
-    el("builderMaxTrades").value = String(item.maxTrades || 10);
+    el("builderMaxTrades").value = String(item.maxTrades ?? 10);
     updateBuilderContractFields();
     el("builderMessage").textContent = "Loaded " + item.name + ". This is a saved setup only; it does not start a bot or place a trade.";
     document.getElementById("bot-builder").scrollIntoView({behavior:"smooth",block:"start"});
