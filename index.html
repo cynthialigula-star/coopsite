@@ -2606,7 +2606,7 @@ $("runSignalAnalysis")?.addEventListener("click",()=>{
  const ema20=$("ema20Trend")?.textContent||"Not available",ema50=$("ema50Trend")?.textContent||"Not available",rsi=$("rsiState")?.textContent||"Not available";
  const ready=/RISE|FALL|BUY|SELL/i.test(sig)&&!/WAIT/i.test(sig);
  const rawConfluence=$("confluenceValue")?.textContent||"—"; const match=rawConfluence.match(/(\d+)\/5/); const confluence=match?match[1]+"/5 checks":"Not calculated";
- $("signalOutput").textContent="Market: "+($("detailName")?.textContent||$("signalMarket").value)+"\nRequested horizon: "+$("signalTicks").value+" ticks\nAnalyzer state: "+sig+"\nRule confluence score: "+score+"% (not a win probability)\nReason: "+reason+"\nEMA20: "+ema20+"\nEMA50: "+ema50+"\nRSI: "+rsi+"\nAction: "+(ready?"Review the setup manually; no trade was placed.":"WAIT — required conditions are missing or insufficient live data is available.");
+ $("signalOutput").textContent="Market: "+($("detailName")?.textContent||$("signalMarket").value)+"\nRequested horizon: "+$("signalTicks").value+" ticks\nAnalyzer state: "+sig+"\nMeasured tick confluence: "+confluence+" (indicator alignment only, not a win probability)\nReason: "+reason+"\nEMA20: "+ema20+"\nEMA50: "+ema50+"\nRSI: "+rsi+"\nAction: "+(ready?"Review the setup manually; no trade was placed.":"WAIT — required conditions are missing or insufficient live data is available.");
 });
 const originalAccount=$("accountSelect");
  window.addEventListener("coopsite-authenticated",()=>{auth.remove();show("dashboard")});
