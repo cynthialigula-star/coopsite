@@ -257,6 +257,41 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
 .coop-output{padding:14px;border:1px solid #28516b;border-radius:10px;background:#061321;margin-top:14px;font-size:12px;line-height:1.6;white-space:pre-wrap}
 @media(max-width:700px){.coop-bot-grid{grid-template-columns:1fr}.coop-dashboard-actions{gap:9px}.coop-entry-card{padding:15px;min-height:145px}.coop-fields{grid-template-columns:1fr}.coop-auth-card{padding:23px}}
 
+
+/* Bot Builder visual block workspace */
+.bb-shell{display:grid;grid-template-columns:205px minmax(0,1fr);gap:14px;align-items:start}
+.bb-blocks{padding:15px;position:sticky;top:125px}
+.bb-panel-title{font-size:11px;font-weight:900;letter-spacing:1.5px;color:#dff8ff;padding:5px 4px 15px;border-bottom:1px solid #25445e}
+.bb-block-group{display:grid;gap:8px;padding:16px 0;border-bottom:1px solid #203b55}
+.bb-block-group>span{font-size:9px;letter-spacing:1.3px;color:#82a6c2;font-weight:800;margin:0 0 3px 3px}
+.bb-block{display:block;width:100%;text-align:left;padding:11px 10px;border:1px solid #27506b;border-left:3px solid #21c9d8;border-radius:7px;background:#0b2238;color:#eaf8ff;font-size:12px;font-weight:700}
+.bb-block:not(.static){cursor:pointer}.bb-block:not(.static):hover{border-color:#39d5e5;background:#10314b}
+.bb-block.static{color:#9bb6ca;border-left-color:#4b7895}
+.bb-sidebar-note{font-size:11px;line-height:1.55;color:#8ea9bf;padding-top:14px}
+.bb-workspace{min-width:0;display:grid;gap:11px}
+.bb-toolbar{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;border:1px solid #24445e;border-radius:10px;background:#07182a}
+.bb-toolbar b,.bb-block-heading b{display:block;font-size:12px;letter-spacing:.8px;color:#eaf8ff}
+.bb-toolbar small,.bb-block-heading small,.bb-runbar small{display:block;font-size:10px;color:#8ea9bf;margin-top:5px}
+.bb-live-dot{font-size:10px;color:#43dfb5;font-weight:800}
+.bb-block-card{padding:16px;border:1px solid #24445e;border-radius:11px;background:linear-gradient(145deg,#0b2034,#071525);box-shadow:0 8px 22px #0003}
+.bb-block-heading{display:flex;align-items:center;gap:11px;margin-bottom:15px}
+.bb-block-number{width:29px;height:29px;display:grid;place-items:center;border-radius:7px;background:#103b50;color:#44dce7;font-size:11px;font-weight:900;border:1px solid #23657b}
+.bb-block-card .builder-fields{margin-top:0}.bb-block-card .builder-field input,.bb-block-card .builder-field select{min-height:39px}
+.bb-inline{display:flex;gap:8px}.bb-inline>*{min-width:0;flex:1}
+.bb-help{margin-top:12px;line-height:1.5}
+.bb-runbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px;border:1px solid #1f6975;border-radius:11px;background:linear-gradient(110deg,#0b293c,#082031)}
+.bb-runbar b{font-size:12px;color:#eaffff}.bb-runbar .builder-actions{margin:0;justify-content:flex-end}
+.bb-runbar .btn.primary{min-width:105px;font-size:13px;font-weight:900}
+.bb-saved{padding:15px}
+.bb-transactions{margin-top:15px;padding:16px;border-color:#24506a}
+.bb-transactions h3{font-size:14px;margin:0 0 5px;letter-spacing:1px;color:#5bddec}
+.bb-transaction-scroll{overflow-x:auto}
+.bb-transactions table{width:100%;min-width:850px;border-collapse:collapse;font-size:11px}
+.bb-transactions th,.bb-transactions td{padding:11px 9px;text-align:left;border-bottom:1px solid #1e3c54;white-space:nowrap}
+.bb-transactions th{font-size:9px;letter-spacing:.8px;color:#89a9c2}
+.bb-transactions td{color:#d9eaf6}
+@media(max-width:850px){.bb-shell{grid-template-columns:1fr}.bb-blocks{position:static}.bb-blocks .bb-block-group{grid-template-columns:repeat(2,minmax(0,1fr))}.bb-block-group>span{grid-column:1/-1}.bb-sidebar-note{display:none}}
+@media(max-width:600px){.bb-blocks{padding:11px}.bb-blocks .bb-block-group{grid-template-columns:repeat(2,minmax(0,1fr))}.bb-block-card{padding:13px}.bb-runbar{align-items:stretch;flex-direction:column}.bb-runbar .builder-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.bb-runbar .btn.primary{grid-column:1/-1;min-height:43px}.bb-transactions{padding:12px}}
 </style>
 </head>
 <body>
@@ -446,55 +481,79 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   </section>
 
 
-  <section class="section" id="bot-builder">
-    <div class="section-head"><h2>Bot Builder</h2><span class="small">Create and manage strategy templates</span></div>
-    <div class="builder-layout">
-      <div class="card">
-        <div class="eyebrow">STRATEGY WORKSPACE</div>
-        <h3 style="margin:9px 0 4px">Build a strategy</h3>
-        <p class="sub">Configure a strategy and save it to this device. Saving does not start a bot or send an order.</p>
-        <div class="builder-fields">
-          <div class="builder-field"><label class="small" for="builderName">STRATEGY NAME</label><input id="builderName" maxlength="48" value="Cooper Over 2"></div>
-          <div class="builder-field"><label class="small" for="builderMarkets">MARKETS (SELECT ONE OR MORE)</label><select id="builderMarkets" multiple size="6" aria-describedby="builderMarketHelp"></select><div class="small" id="builderMarketHelp">Connect to Deriv to load available Synthetic Indices. Select several with your device's multi-select controls.</div></div>
-          <div class="builder-field"><label class="small" for="builderContractType">CONTRACT TYPE</label><select id="builderContractType">
-            <option value="DIGITOVER">Over 2</option><option value="OVER_CUSTOM">Over (custom barrier)</option><option value="CALL">Rise</option><option value="PUT">Fall</option>
-            <option value="DIGITEVEN">Even</option><option value="DIGITODD">Odd</option>
-            <option value="DIGITMATCH">Matches</option><option value="DIGITDIFF">Differs</option>
-            <option value="DIGITUNDER">Under</option>
-          </select><div class="small" id="builderContractHelp">Over 2 · buy only after the last 3 digits are each 0, 1 or 2.</div></div>
-          <div class="builder-field"><label class="small" for="builderDuration">CONTRACT DURATION</label><div style="display:flex;gap:8px"><input id="builderDuration" type="number" min="1" max="10" step="1" value="1"><select id="builderDurationUnit" aria-label="Duration unit"><option value="t">Ticks</option><option value="m">Minutes</option></select></div><div class="small" id="builderDurationHelp">Digit contracts use ticks. Rise/Fall use minutes, subject to Deriv contract limits.</div></div>
-          <div class="builder-field" id="builderBarrierField"><label class="small" for="builderBarrier">DIGIT BARRIER / PREDICTION</label><input id="builderBarrier" type="number" min="0" max="9" step="1" value="2"><div class="small">Used by Over, Under, Matches and Differs.</div></div>
-          <div class="builder-field"><label class="small" for="builderLookback">ENTRY CHECK LOOKBACK</label><input id="builderLookback" type="number" min="1" max="10" step="1" value="3"><div class="small">Number of recent digits checked by this strategy, not contract duration.</div></div>
-          <div class="builder-field"><label class="small" for="builderStake">STAKE PER TRADE (USD)</label><input id="builderStake" type="number" min="0.01" step="any" value="0.50"></div>
-          <div class="builder-field"><label class="small" for="builderTakeProfit">DAILY TAKE PROFIT (USD)</label><input id="builderTakeProfit" type="number" min="0.01" step="any" value="5.00"></div>
-          <div class="builder-field"><label class="small" for="builderStopLoss">DAILY STOP LOSS (USD)</label><input id="builderStopLoss" type="number" min="0.01" step="any" value="5.00"></div>
-          <div class="builder-field"><label class="small" for="builderLossWarning">CONSECUTIVE-LOSS WARNING</label><input id="builderLossWarning" type="number" min="1" max="20" step="1" value="3"></div>
-          <div class="builder-field"><label class="small" for="builderMaxTrades">MAXIMUM TRADES PER RUN</label><input id="builderMaxTrades" type="number" min="1" max="50" step="1" value="10"></div>
-          <div class="builder-field"><label class="small" for="builderPreset">STRATEGY</label><input id="builderPreset" value="Three digits ≤ 2 → Over 2" readonly></div>
-        </div>
-        <div class="small" style="margin-top:10px">Daily TP/SL and the loss count are warning thresholds, not automatic locks. One open contract at a time remains enabled as a duplicate-order safety check.</div>
-        <div class="small" style="margin-top:17px">CONTRACT-SPECIFIC ENTRY CONDITION</div>
-        <div class="builder-rules" id="builderRules">
-          <label class="builder-rule"><input type="checkbox" value="no_duplicate" checked> Do not repeat an entry using the same tick window</label>
-        </div>
-        <div class="small" id="builderEntrySummary" aria-live="polite" style="margin-top:9px">Over 2: all last 3 digits must each be 0, 1 or 2.</div>
-        <div class="builder-actions">
-          <button class="btn primary" id="runBuilderStrategy" type="button">▶ Run demo bot</button>
-          <button class="btn" id="saveBuilderStrategy" type="button">Save strategy</button>
-          <button class="btn" id="resetBuilderStrategy" type="button">Reset form</button>
-        </div>
-        <div class="small" id="builderMessage" aria-live="polite" style="margin-top:12px">Strategies are saved only in this browser on this device.</div>
+  <section class="section coop-builder-page" id="bot-builder">
+  <div class="section-head"><h2>Bot Builder</h2><span class="small">Visual strategy builder</span></div>
+  <div class="bb-shell">
+    <aside class="bb-blocks card">
+      <div class="bb-panel-title">BLOCKS MENU</div>
+      <div class="bb-block-group"><span>QUICK STRATEGY</span>
+        <button type="button" class="bb-block" data-builder-preset="DIGITOVER">＋ Over 2</button>
+        <button type="button" class="bb-block" data-builder-preset="DIGITMATCH">＋ Matches</button>
+        <button type="button" class="bb-block" data-builder-preset="DIGITDIFF">＋ Differs</button>
+        <button type="button" class="bb-block" data-builder-preset="CALL">＋ Rise</button>
+        <button type="button" class="bb-block" data-builder-preset="PUT">＋ Fall</button>
       </div>
-      <div class="card">
+      <div class="bb-block-group"><span>TRADE OPTIONS</span>
+        <div class="bb-block static">◈ Trade parameters</div>
+        <div class="bb-block static">◈ Purchase conditions</div>
+        <div class="bb-block static">◈ Run once</div>
+      </div>
+      <div class="bb-sidebar-note">Choose a quick strategy, then edit every available parameter before running.</div>
+    </aside>
+    <div class="bb-workspace">
+      <div class="bb-toolbar"><div><b>STRATEGY WORKSPACE</b><small>Build your trading instructions</small></div><span class="bb-live-dot">● READY</span></div>
+      <div class="bb-block-card">
+        <div class="bb-block-heading"><span class="bb-block-number">01</span><div><b>QUICK STRATEGY</b><small>Choose the contract you want the bot to trade</small></div></div>
+        <div class="builder-field"><label class="small" for="builderName">STRATEGY NAME</label><input id="builderName" maxlength="48" value="Cooper Over 2"></div>
+        <div class="builder-fields">
+          <div class="builder-field"><label class="small" for="builderContractType">CONTRACT TYPE</label><select id="builderContractType">
+            <option value="DIGITOVER">Over 2</option><option value="OVER_CUSTOM">Over (custom barrier)</option><option value="CALL">Rise</option><option value="PUT">Fall</option><option value="DIGITEVEN">Even</option><option value="DIGITODD">Odd</option><option value="DIGITMATCH">Matches</option><option value="DIGITDIFF">Differs</option><option value="DIGITUNDER">Under</option>
+          </select><div class="small" id="builderContractHelp">Over 2 · buy only after the last 3 digits are each 0, 1 or 2.</div></div>
+          <div class="builder-field"><label class="small" for="builderMarkets">MARKETS (SELECT ONE OR MORE)</label><select id="builderMarkets" multiple size="5" aria-describedby="builderMarketHelp"></select><div class="small" id="builderMarketHelp">Choose one or more live Synthetic Indices.</div></div>
+        </div>
+      </div>
+      <div class="bb-block-card">
+        <div class="bb-block-heading"><span class="bb-block-number">02</span><div><b>TRADE PARAMETERS</b><small>All values can be adjusted</small></div></div>
+        <div class="builder-fields">
+          <div class="builder-field"><label class="small" for="builderStake">STAKE PER TRADE (USD)</label><input id="builderStake" type="number" min="0.35" max="10" step="0.01" value="0.50"></div>
+          <div class="builder-field"><label class="small" for="builderDuration">CONTRACT DURATION</label><div class="bb-inline"><input id="builderDuration" type="number" min="1" max="10" step="1" value="1"><select id="builderDurationUnit" aria-label="Duration unit"><option value="t">Ticks</option><option value="m">Minutes</option></select></div><div class="small" id="builderDurationHelp">Digit contracts use ticks. Rise/Fall use minutes.</div></div>
+          <div class="builder-field" id="builderBarrierField"><label class="small" for="builderBarrier">DIGIT BARRIER / PREDICTION</label><input id="builderBarrier" type="number" min="0" max="9" step="1" value="2"><div class="small">Used by Over, Under, Matches and Differs.</div></div>
+          <div class="builder-field"><label class="small" for="builderLookback">ENTRY CHECK LOOKBACK</label><input id="builderLookback" type="number" min="1" max="10" step="1" value="3"><div class="small">Number of recent digits checked.</div></div>
+          <div class="builder-field"><label class="small" for="builderMaxTrades">MAXIMUM TRADES PER RUN</label><input id="builderMaxTrades" type="number" min="1" max="50" step="1" value="10"></div>
+          <div class="builder-field"><label class="small" for="builderPreset">ENTRY STRATEGY RULE</label><input id="builderPreset" value="Last 3 digits are each ≤ 2"></div>
+        </div>
+      </div>
+      <div class="bb-block-card">
+        <div class="bb-block-heading"><span class="bb-block-number">03</span><div><b>RUN-ONCE SETTINGS</b><small>Control how long this run continues</small></div></div>
+        <div class="builder-fields">
+          <div class="builder-field"><label class="small" for="builderTakeProfit">TAKE-PROFIT WARNING (USD)</label><input id="builderTakeProfit" type="number" min="0" max="10000" step="0.01" value="5.00"></div>
+          <div class="builder-field"><label class="small" for="builderStopLoss">STOP-LOSS WARNING (USD)</label><input id="builderStopLoss" type="number" min="0" max="10000" step="0.01" value="5.00"></div>
+          <div class="builder-field"><label class="small" for="builderLossWarning">CONSECUTIVE-LOSS WARNING</label><input id="builderLossWarning" type="number" min="1" max="20" step="1" value="3"></div>
+        </div>
+        <div class="small bb-help">These are warning thresholds, not automatic locks. Trading can continue after a warning. One open contract at a time remains enabled to prevent duplicate orders.</div>
+      </div>
+      <div class="bb-block-card">
+        <div class="bb-block-heading"><span class="bb-block-number">04</span><div><b>PURCHASE CONDITIONS</b><small>Conditions that must be met before an order is requested</small></div></div>
+        <div class="builder-rules" id="builderRules"><label class="builder-rule"><input type="checkbox" value="no_duplicate" checked> Do not repeat an entry using the same tick window</label></div>
+        <div class="small" id="builderEntrySummary" aria-live="polite" style="margin-top:10px">Over 2: all last 3 digits must each be 0, 1 or 2.</div>
+      </div>
+      <div class="bb-runbar">
+        <div><b id="builderBotStatus">Idle · connect a verified DEMO account to run</b><small id="builderMessage" aria-live="polite">Ready. Configure your blocks, then press Run.</small></div>
+        <div class="builder-actions"><button class="btn" id="saveBuilderStrategy" type="button">Save</button><button class="btn" id="resetBuilderStrategy" type="button">Reset</button><button class="btn" id="builderPauseBot" type="button" disabled>Pause</button><button class="btn" id="builderStopBot" type="button" disabled>Stop</button><button class="btn primary" id="runBuilderStrategy" type="button">▶ Run</button></div>
+      </div>
+      <div class="bb-block-card bb-saved">
         <div class="section-head"><h3>Saved strategies</h3><span class="small" id="savedStrategyCount">0 saved</span></div>
         <div id="savedStrategyList"><div class="builder-empty">No saved strategies yet. Create one to get started.</div></div>
-        <div class="card" style="margin-top:12px"><div class="small">BOT EXECUTION</div><div class="metric" id="builderBotStatus" style="font-size:16px;margin-top:8px">Idle · connect a verified DEMO account to run</div><div class="small" style="margin-top:8px">Live bot activity and completed contracts are recorded in the Transactions &amp; Trade Journal.</div><div class="builder-actions"><button class="btn" id="builderPauseBot" type="button" disabled>Pause bot</button><button class="btn" id="builderStopBot" type="button" disabled>Stop bot</button><a class="btn" href="#journal">View transactions</a></div></div>
-        <div class="notice">DEMO ONLY · Real-account automated purchases are disabled. A bot can only start after the selected verified DEMO account is connected.</div>
       </div>
     </div>
-  </section>
+  </div>
+  <div class="bb-transactions card" id="builderTransactions">
+    <div class="section-head"><div><h3>TRANSACTIONS</h3><span class="small">Live activity and completed trades from this bot</span></div><a class="btn" href="#journal">Full journal</a></div>
+    <div class="bb-transaction-scroll"><table><thead><tr><th>TIME</th><th>MARKET</th><th>CONTRACT</th><th>TRADE DETAILS</th><th>STAKE</th><th>ENTRY / EXIT</th><th>PROFIT / LOSS</th><th>RESULT</th></tr></thead><tbody id="builderTransactionRows"><tr><td colspan="8" class="small">No transactions yet. Press Run to start; each executed trade will appear here.</td></tr></tbody></table></div>
+  </div>
+</section>
 
-  <section class="section" id="automation">
+<section class="section" id="automation">
     <div class="section-head"><h2>Automation Monitor</h2><span class="small" id="automationMode">OFF · PAPER MODE</span></div>
     <div class="card">
       <div class="sub">First stage: observe completed 1-minute setups without placing orders. This checks signal timing and duplicate prevention before any demo auto-execution is considered.</div>
@@ -2731,13 +2790,32 @@ state.pendingBuyAccountId = el("accountSelect").value;
     };
     const started = startBotEngine(config);
     if (started) {
-      el("builderMessage").textContent = "Demo bot started. It is monitoring your selected markets and will request a trade only when its entry rule qualifies.";
+      el("builderMessage").textContent = "Running · waiting for the configured purchase conditions.";
       document.getElementById("journal").scrollIntoView({behavior:"smooth",block:"start"});
     } else {
       el("builderMessage").textContent = el("builderBotStatus").textContent || "Bot did not start. Check the demo connection and selected markets.";
     }
   });
   el("builderPauseBot").addEventListener("click", pauseBotEngine);
+  document.querySelectorAll("[data-builder-preset]").forEach(button => button.addEventListener("click", () => {
+    const type=button.dataset.builderPreset;
+    if(!BUILDER_CONTRACTS[type]) return;
+    el("builderContractType").value=type;
+    updateBuilderContractFields();
+    el("builderMessage").textContent="Quick strategy selected: "+BUILDER_CONTRACTS[type].label+". Review and adjust the parameters before Run.";
+    document.getElementById("builderContractType").scrollIntoView({behavior:"smooth",block:"center"});
+  }));
+  const mirrorBuilderTransactions=()=>{
+    const source=el("journalRows"),target=el("builderTransactionRows");
+    if(!source||!target)return;
+    const rows=[...source.querySelectorAll("tr")];
+    if(!rows.length){target.innerHTML='<tr><td colspan="8" class="small">No transactions yet. Press Run to start.</td></tr>';return;}
+    target.replaceChildren(...rows.map(row=>row.cloneNode(true)));
+    target.querySelectorAll("td[colspan]").forEach(cell=>cell.colSpan=8);
+  };
+  mirrorBuilderTransactions();
+  if(el("journalRows")&&typeof MutationObserver!=="undefined")new MutationObserver(mirrorBuilderTransactions).observe(el("journalRows"),{childList:true,subtree:true,characterData:true});
+
   el("builderStopBot").addEventListener("click", stopBotEngine);
   el("builderContractType").addEventListener("change", () => {
     delete el("builderBarrier").dataset.userEdited;
