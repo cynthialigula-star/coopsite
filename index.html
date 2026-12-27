@@ -529,7 +529,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       </div>
       <div class="bb-runbar"><div><b id="matchBotStatus">Idle · connect a verified DEMO account to run</b><small id="matchBotMessage" aria-live="polite">Ready.</small></div><div class="builder-actions"><button class="btn" id="matchBotPause" type="button" disabled>Pause bot</button><button class="btn" id="matchBotStop" type="button" disabled>Stop</button><button class="btn primary" id="matchBotRun" type="button">▶ Run Cooper Match Bot</button></div></div>
     </div>
-    <div class="bb-transactions card" id="matchBotTransactions"><div class="section-head"><h3>COOPER MATCH BOT TRANSACTIONS</h3><span class="small">Only this bot's trades</span></div><div class="bb-transaction-scroll"><table><thead><tr><th>TRADE / MARKET</th><th>ENTRY / EXIT</th><th>STOP</th><th>STAKE / P&amp;L</th></tr></thead><tbody id="matchBotTransactionRows"><tr><td colspan="4" class="small">No Match Bot trades yet. Start Cooper Match Bot to begin.</td></tr></tbody><tfoot id="matchBotTransactionTotal"><tr><td colspan="4">TOTAL PROFIT $0.00 · TOTAL LOSS $0.00 · NET $0.00</td></tr></tfoot></table></div></div>
+    <div class="bb-transactions card" id="matchBotTransactions"><div class="section-head"><h3>COOPER MATCH BOT TRANSACTIONS</h3><div class="builder-actions"><span class="small">Only this bot's trades</span><button class="btn" id="resetMatchBotTransactions" type="button">Reset transactions</button></div></div><div class="bb-transaction-scroll"><table><thead><tr><th>TRADE / MARKET</th><th>ENTRY / EXIT</th><th>STOP</th><th>STAKE / P&amp;L</th></tr></thead><tbody id="matchBotTransactionRows"><tr><td colspan="4" class="small">No Match Bot trades yet. Start Cooper Match Bot to begin.</td></tr></tbody><tfoot id="matchBotTransactionTotal"><tr><td colspan="4">TOTAL PROFIT $0.00 · TOTAL LOSS $0.00 · NET $0.00</td></tr></tfoot></table></div></div>
   </section>
 
   <section class="section coop-builder-page" id="bot-builder">
@@ -791,8 +791,9 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
 
   function renderMatchBotTransactions(){
     const body=el("matchBotTransactionRows"),foot=el("matchBotTransactionTotal");if(!body)return;
-    const entries=(state.journalEntries||[]).filter(x=>x.botSource==="free-bots"||String(x.botId||"").startsWith("match-bot-live-")||String(x.botId||"")==="free-matches"||String(x.botName||"").trim().toLowerCase()==="cooper match bot").sort((a,b)=>Number(b.time||0)-Number(a.time||0));
-    const settled=entries.filter(x=>["WON","LOST","SOLD","EXPIRED"].includes(String(x.status||"").toUpperCase())&&x.profit!==null&&x.profit!==undefined&&x.profit!==""&&Number.isFinite(Number(x.profit)));
+    const isMatchBotTrade=x=>x.botSource==="free-bots"||String(x.botId||"").startsWith("match-bot-live-")||String(x.botId||"")==="free-matches"||(String(x.botName||"").trim().toLowerCase()==="cooper match bot"&&String(x.botId||"").startsWith("free-"));
+    const entries=(state.journalEntries||[]).filter(isMatchBotTrade).sort((a,b)=>Number(b.time||0)-Number(a.time||0));
+    const settled=entries.filter(x=>x.profit!==null&&x.profit!==undefined&&x.profit!==""&&Number.isFinite(Number(x.profit))&&String(x.status||"").toUpperCase()!=="PENDING");
     const profit=settled.reduce((sum,x)=>sum+(Number(x.profit)>0?Number(x.profit):0),0);
     const loss=settled.reduce((sum,x)=>sum+(Number(x.profit)<0?Math.abs(Number(x.profit)):0),0),net=profit-loss;
     if(foot)foot.innerHTML="<tr><td colspan='4'>TOTAL PROFIT $"+profit.toFixed(2)+" · TOTAL LOSS $"+loss.toFixed(2)+" · NET "+(net<0?"-":"")+"$"+Math.abs(net).toFixed(2)+"</td></tr>";
@@ -2913,6 +2914,15 @@ state.pendingBuyAccountId = el("accountSelect").value;
     select.innerHTML='<option value="">Select a live Synthetic Index</option>'+open.map(m=>'<option value="'+journalSafeText(m.underlying_symbol)+'">'+journalSafeText(m.display_name||m.underlying_symbol)+'</option>').join('');
     if(open.some(m=>m.underlying_symbol===current))select.value=current;else if(state.selected&&open.some(m=>m.underlying_symbol===state.selected))select.value=state.selected;else if(open.length)select.value=open[0].underlying_symbol;
   }
+  el("resetMatchBotTransactions")?.addEventListener("click",()=>{
+    const accountId=el("accountSelect").value;
+    const isMatch=x=>x.botSource==="free-bots"||String(x.botId||"").startsWith("match-bot-live-")||String(x.botId||"")==="free-matches"||(String(x.botName||"").trim().toLowerCase()==="cooper match bot"&&String(x.botId||"").startsWith("free-"));
+    if(!state.journalEntries.some(isMatch)){el("matchBotMessage").textContent="There are no Match Bot transactions to reset.";return;}
+    if(!window.confirm("Reset Cooper Match Bot transaction history and totals on this device? Other bot and manual transactions will be kept."))return;
+    state.journalEntries=state.journalEntries.filter(x=>!isMatch(x));
+    saveTradeJournal(accountId);
+    el("matchBotMessage").textContent="Match Bot transaction history and totals reset. Other transactions were kept.";
+  });
   el("matchBotRun").addEventListener("click",()=>{
     refreshMatchBotMarkets();
     const market=el("matchBotMarket").value,stake=Number(el("matchBotStake").value),frequencyWindow=Number(el("matchBotFrequencyWindow").value),minFrequency=Number(el("matchBotMinFrequency").value),maxTrades=Number(el("matchBotMaxTrades").value),takeProfit=Number(el("matchBotTakeProfit").value),stopLoss=Number(el("matchBotStopLoss").value),lossWarning=Number(el("matchBotLossWarning").value);
