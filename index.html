@@ -533,12 +533,12 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       <div class="builder-rules" id="builderRules"><label class="builder-rule"><input type="checkbox" value="no_duplicate" checked> Prevent duplicate entries</label></div>
       <div class="small" id="builderEntrySummary" aria-live="polite">Over 2: all last 3 digits must each be 0, 1 or 2.</div>
       <div class="bb-runbar"><div><b id="builderBotStatus">Idle · connect a verified DEMO account to run</b><small id="builderMessage" aria-live="polite">Ready.</small></div>
-        <div class="builder-actions"><button class="btn" id="saveBuilderStrategy" type="button">Save</button><button class="btn" id="resetBuilderStrategy" type="button">Reset</button><button class="btn" id="builderPauseBot" type="button" disabled>Pause</button><button class="btn" id="builderStopBot" type="button" disabled>Stop</button><button class="btn primary" id="runBuilderStrategy" type="button">▶ Run</button></div>
+        <div class="builder-actions"><button class="btn" id="saveBuilderStrategy" type="button">Save</button><button class="btn" id="builderPauseBot" type="button" disabled>Pause</button><button class="btn" id="builderStopBot" type="button" disabled>Stop</button><button class="btn primary" id="runBuilderStrategy" type="button">▶ Run</button></div>
       </div>
-      <div class="bb-saved"><div class="small">SAVED STRATEGIES <span id="savedStrategyCount">0 saved</span></div><div id="savedStrategyList"><div class="builder-empty">No saved strategies.</div></div></div>
+      <div id="savedStrategyCount" hidden>0 saved</div><div id="savedStrategyList" hidden></div>
     </div></div>
-    <div class="bb-transactions card" id="builderTransactions"><div class="section-head"><h3>TRANSACTIONS</h3><a class="btn" href="#journal">Full journal</a></div>
-      <div class="bb-transaction-scroll"><table><thead><tr><th>TIME</th><th>MARKET</th><th>CONTRACT</th><th>TRADE DETAILS</th><th>STAKE</th><th>ENTRY / EXIT</th><th>PROFIT / LOSS</th><th>RESULT</th></tr></thead><tbody id="builderTransactionRows"><tr><td colspan="8" class="small">No transactions yet. Press Run to start.</td></tr></tbody></table></div>
+    <div class="bb-transactions card" id="builderTransactions"><div class="section-head"><h3>TRANSACTIONS</h3><button class="btn" id="resetBuilderStrategy" type="button">Reset</button></div>
+      <div class="bb-transaction-scroll"><table><thead><tr><th>TRADE</th><th>ENTRY / EXIT</th><th>STOP</th><th>BUY PRICE / P/L</th></tr></thead><tbody id="builderTransactionRows"><tr><td colspan="4" class="small">No transactions yet. Press Run to start.</td></tr></tbody></table></div>
     </div>
   </section>
 
@@ -1290,7 +1290,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       b.paused=true;b.phase="monitoring";b.status="Deriv returned an invalid quote or demo connection changed · paused for review";updateBotEngineUi();return true;
     }
     const buyReq=++state.requestId+8000;b.buyRequestId=buyReq;b.phase="buying";b.status="Sending one demo purchase · "+b.config.market;
-    state.pendingBuyAccountId=accountId;state.pendingJournalEntry={time:Date.now(),market:b.pendingMarket||b.config.market,direction:p.contract_type||b.config.contractType,stake:b.config.stake,currency:p.currency||b.config.currency,entryPrice:p.spot!=null?String(p.spot):null,exitPrice:null,botId:b.config.id,botName:b.config.name,accountId:accountId,duration:b.config.duration,durationUnit:b.config.durationUnit};
+    state.pendingBuyAccountId=accountId;state.pendingJournalEntry={time:Date.now(),market:b.pendingMarket||b.config.market,direction:p.contract_type||b.config.contractType,stake:b.config.stake,currency:p.currency||b.config.currency,entryPrice:p.spot!=null?String(p.spot):null,exitPrice:null,stopLoss:Number(b.config.stopLoss||0),botId:b.config.id,botName:b.config.name,accountId:accountId,duration:b.config.duration,durationUnit:b.config.durationUnit};
     state.tradeInFlight=true;state.buyRequestId=buyReq;updateBotEngineUi();
     try{ws.send(JSON.stringify({buy:p.id,price:ask,req_id:buyReq}));b.buyTimer=setTimeout(()=>{if(b.buyRequestId===buyReq){b.running=false;b.phase="unknown";b.status="Purchase status unknown · do not retry; verify Deriv open positions";updateBotEngineUi();}},12000);}
     catch(error){state.buyRequestId=null;state.tradeInFlight=false;state.pendingJournalEntry=null;state.pendingBuyAccountId=null;b.buyRequestId=null;b.phase="monitoring";b.status="Demo purchase send failed: "+error.message;updateBotEngineUi();}
@@ -2798,12 +2798,21 @@ state.pendingBuyAccountId = el("accountSelect").value;
     document.getElementById("builderContractType").scrollIntoView({behavior:"smooth",block:"center"});
   }));
   const mirrorBuilderTransactions=()=>{
-    const source=el("journalRows"),target=el("builderTransactionRows");
-    if(!source||!target)return;
-    const rows=[...source.querySelectorAll("tr")];
-    if(!rows.length){target.innerHTML='<tr><td colspan="8" class="small">No transactions yet. Press Run to start.</td></tr>';return;}
-    target.replaceChildren(...rows.map(row=>row.cloneNode(true)));
-    target.querySelectorAll("td[colspan]").forEach(cell=>cell.colSpan=8);
+    const target=el("builderTransactionRows");
+    if(!target)return;
+    const entries=Array.isArray(state.journalEntries)?state.journalEntries:[];
+    if(!entries.length){target.innerHTML='<tr><td colspan="4" class="small">No transactions yet. Press Run to start.</td></tr>';return;}
+    const safe=value=>journalSafeText(value==null||value===""?"—":String(value));
+    target.replaceChildren(...entries.slice(0,100).map(x=>{
+      const row=document.createElement("tr");
+      const entryExit=(x.entryPrice??"—")+" / "+(x.exitPrice??"—");
+      const stop=Number.isFinite(Number(x.stopLoss))&&x.stopLoss!==null?"$"+Number(x.stopLoss).toFixed(2):"—";
+      const pnl=Number.isFinite(Number(x.profit))&&x.profit!==null?((Number(x.profit)>=0?"+":"")+"$"+Number(x.profit).toFixed(2)):"Pending";
+      const buy="$"+Number(x.stake||0).toFixed(2)+" / "+pnl;
+      const trade=(x.market||"—")+" · "+(x.direction||"—");
+      [trade,entryExit,stop,buy].forEach(value=>{const cell=document.createElement("td");cell.style.cssText="padding:9px;border-bottom:1px solid var(--line)";cell.textContent=safe(value);row.appendChild(cell);});
+      return row;
+    }));
   };
   mirrorBuilderTransactions();
   if(el("journalRows")&&typeof MutationObserver!=="undefined")new MutationObserver(mirrorBuilderTransactions).observe(el("journalRows"),{childList:true,subtree:true,characterData:true});
