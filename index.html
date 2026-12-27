@@ -1906,8 +1906,8 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
               market: state.selected,
               stake: Number(el("ticketStake").value),
               ticks: Number(el("ticketTicks").value),
-              contractType: String(p.contract_type || contractType),
-              prediction: digitContract ? prediction : null,
+              contractType: String(p.contract_type || el("manualContractType").value),
+              prediction: String(p.contract_type || "").startsWith("DIGIT") ? Number(el("manualPrediction").value) : null,
               createdAt: Date.now()
             };
             el("buyDemoBtn").disabled = Boolean(state.tradeInFlight || state.activeContractId);
