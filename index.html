@@ -1068,7 +1068,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       if (state.scannerSymbols.has(state.selected)) updateScanner(state.selected, quote);
       // A confirmed live tick proves this selected market is currently streaming.
       showError("");
-      el("priceTime").textContent = "Last tick: "
+      el("priceTime").textContent = "Last tick: " +
         (tick.epoch ? new Date(Number(tick.epoch) * 1000).toLocaleTimeString() : new Date().toLocaleTimeString());
 
       addTick(quote, tick.epoch);
