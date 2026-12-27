@@ -1024,6 +1024,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       el("marketCount").textContent = String(state.markets.length);
       el("marketUpdate").textContent = "Updated " + new Date().toLocaleTimeString();
       populateBuilderMarkets(selectedBuilderMarkets().length ? selectedBuilderMarkets() : [state.selected || "R_100"]);
+      populateBulkMarketSelect();
       renderMarkets();
 
       if (state.markets.length > 0) {
@@ -1132,7 +1133,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       updateBotEngineUi("This market is closed or suspended. Choose an open Synthetic Index.");
       return false;
     }
-    b.running=true;b.paused=false;b.phase="monitoring";b.config={...config,id:String(config.id||("bot-"+Date.now())),name:String(config.name||"CoopSite Bot"),market,strategyType:type,contractType,stake,barrier,lookback,duration:Number(config.duration||(type==="CALL"||type==="PUT"?1:1)),durationUnit:config.durationUnit||(type==="CALL"||type==="PUT"?"m":"t"),currency:(el("accountSelect").selectedOptions[0]?.textContent.match(/·\s*([A-Z]{3})\s*$/)||[])[1]||"USD"};
+    b.running=true;b.paused=false;b.phase="monitoring";b.config={...config,id:String(config.id||("bot-"+Date.now())),name:String(config.name||"CoopSite Bot"),accountId:el("accountSelect").value,market,strategyType:type,contractType,stake,barrier,lookback,duration:Number(config.duration||(type==="CALL"||type==="PUT"?1:1)),durationUnit:config.durationUnit||(type==="CALL"||type==="PUT"?"m":"t"),currency:(el("accountSelect").selectedOptions[0]?.textContent.match(/·\s*([A-Z]{3})\s*$/)||[])[1]||"USD"};
     b.digits=[];b.digitKeys=[];b.lastTickKey=null;b.lastSignalKey=null;b.tickSequence=0;b.proposalRequestId=null;clearTimeout(b.proposalTimer);b.proposalTimer=null;b.buyRequestId=null;clearTimeout(b.buyTimer);b.buyTimer=null;b.contractId=null;b.trades=0;b.wins=0;b.losses=0;b.net=0;b.maxTrades=maxTrades;b.status="Monitoring "+market+" · collecting entry data";
     if(state.selected!==market)selectMarket(market);
     updateBotEngineUi();
@@ -1304,7 +1305,9 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     tr.cells[4].className=signal.includes("RISE")?"scanner-up":signal.includes("FALL")?"scanner-down":"";
   }
 
-  function renderMarkets() {
+function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)return;const previous=select.value;select.replaceChildren();state.markets.forEach(m=>{const option=document.createElement("option");option.value=m.underlying_symbol;option.textContent=(m.underlying_symbol_name||m.underlying_symbol)+" ("+m.underlying_symbol+")";select.appendChild(option);});const preferred=state.markets.some(m=>m.underlying_symbol===previous)?previous:(state.selected||state.markets[0]?.underlying_symbol);if(preferred)select.value=preferred;}
+
+    function renderMarkets() {
     const query = el("marketSearch").value.trim().toLowerCase();
     const filtered = state.markets.filter(m => {
       const name = String(m.underlying_symbol_name || "").toLowerCase();
@@ -1820,6 +1823,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   }
 
   function handleAccountChange() {
+    if (state.botEngine?.running && state.botEngine.config?.accountId) { const id=state.botEngine.config.accountId; el("accountSelect").value=id; state.accountWs=state.accountConnections.get(id)||null; state.connectedAccountId=state.accountWs&&state.accountWs.readyState===WebSocket.OPEN?id:null; showSelectedAccount(); el("accountStatus").textContent="Stop the running bot before switching accounts."; return; }
     if ((state.tradeInFlight || state.activeContractId) && state.connectedAccountId) {
       el("accountSelect").value = state.connectedAccountId;
       el("accountStatus").textContent = "Account switching is locked while a demo contract is pending.";
@@ -2142,7 +2146,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
         if (state.accountConnections.get(accountId) !== ws) return;
         state.accountConnections.delete(accountId);
         if (state.accountWs === ws) state.accountWs = null;
-        if (selectedType === "demo") state.demoPortfolioReady = false;
+        if (selectedType === "demo") { state.demoPortfolioReady = false; if(state.botEngine?.running){state.botEngine.paused=true;state.botEngine.status="Demo connection lost · paused for safety";updateBotEngineUi();} }
         if (el("accountSelect").value === accountId) el("balanceStatus").textContent = selectedType.toUpperCase() + " connection closed. Checking whether it can be restored...";
         updateTicketReady();
         const sameAccount = state.desiredAccounts.has(accountId);
@@ -2636,6 +2640,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   updateBuilderContractFields();
   populateBuilderMarkets([state.selected || "R_100"]);
   renderBuilderStrategies();
+   populateBulkMarketSelect();
 
   el("resetBuilderStrategy").addEventListener("click", resetBuilderForm);
 
