@@ -530,7 +530,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
         <div class="builder-field"><label class="small" for="builderLossWarning">LOSS WARNING</label><input id="builderLossWarning" type="number" min="1" max="20" step="1" value="3"></div>
         <div class="builder-field"><label class="small" for="builderPreset">ENTRY RULE</label><input id="builderPreset" value="Last 3 digits are each ≤ 2" readonly></div>
       </div>
-      <div class="builder-rules" id="builderRules"><label class="builder-rule"><input type="checkbox" value="no_duplicate" checked> Prevent duplicate entries</label></div>
+      
       <div class="small" id="builderEntrySummary" aria-live="polite">Over 2: all last 3 digits must each be 0, 1 or 2.</div>
       <div class="bb-runbar"><div><b id="builderBotStatus">Idle · connect a verified DEMO account to run</b><small id="builderMessage" aria-live="polite">Ready.</small></div>
         <div class="builder-actions"><button class="btn" id="saveBuilderStrategy" type="button">Save</button><button class="btn" id="builderPauseBot" type="button" disabled>Pause</button><button class="btn" id="builderStopBot" type="button" disabled>Stop</button><button class="btn primary" id="runBuilderStrategy" type="button">▶ Run</button></div>
@@ -2542,7 +2542,15 @@ state.pendingBuyAccountId = el("accountSelect").value;
     placeholder.value = "";
     placeholder.textContent = "Select a Synthetic Index";
     select.replaceChildren(placeholder);
-    available.forEach(market => {
+    const collator = new Intl.Collator(undefined, {numeric:true,sensitivity:"base"});
+    const orderedMarkets = available.filter(market => market && market.underlying_symbol).slice().sort((a,b) => {
+      const aName = String(a.underlying_symbol_name || a.underlying_symbol || "");
+      const bName = String(b.underlying_symbol_name || b.underlying_symbol || "");
+      const aVolatility = /volatility/i.test(aName + " " + a.underlying_symbol) ? 0 : 1;
+      const bVolatility = /volatility/i.test(bName + " " + b.underlying_symbol) ? 0 : 1;
+      return aVolatility - bVolatility || collator.compare(aName,bName);
+    });
+    orderedMarkets.forEach(market => {
       const symbol = String(market.underlying_symbol || "");
       if (!symbol) return;
       const option = document.createElement("option");
@@ -2667,7 +2675,6 @@ state.pendingBuyAccountId = el("accountSelect").value;
     el("builderStopLoss").value = String(item.stopLoss || 5);
     el("builderLossWarning").value = String(item.lossWarning || 3);
     el("builderMaxTrades").value = String(item.maxTrades || 10);
-    el("builderRules").querySelectorAll('input[type="checkbox"]').forEach(box => { box.checked = box.value === "no_duplicate" ? true : (Array.isArray(item.conditions) && item.conditions.includes(box.value)); });
     updateBuilderContractFields();
     el("builderMessage").textContent = "Loaded " + item.name + ". This is a saved setup only; it does not start a bot or place a trade.";
     document.getElementById("bot-builder").scrollIntoView({behavior:"smooth",block:"start"});
@@ -2686,7 +2693,6 @@ state.pendingBuyAccountId = el("accountSelect").value;
     el("builderStopLoss").value = "5.00";
     el("builderLossWarning").value = "3";
     el("builderMaxTrades").value = "10";
-    el("builderRules").querySelectorAll('input[type="checkbox"]').forEach(box => { box.checked = true; });
     updateBuilderContractFields();
     el("builderMessage").textContent = "Form reset. No trade was executed.";
   }
@@ -2800,7 +2806,8 @@ state.pendingBuyAccountId = el("accountSelect").value;
   const mirrorBuilderTransactions=()=>{
     const target=el("builderTransactionRows");
     if(!target)return;
-    const entries=Array.isArray(state.journalEntries)?state.journalEntries:[];
+    const cutoff = Number(localStorage.getItem("coopsite-builder-transactions-cutoff-v1") || 0);
+    const entries=(Array.isArray(state.journalEntries)?state.journalEntries:[]).filter(entry=>Number(entry.time||0)>cutoff);
     if(!entries.length){target.innerHTML='<tr><td colspan="4" class="small">No transactions yet. Press Run to start.</td></tr>';return;}
     const safe=value=>journalSafeText(value==null||value===""?"—":String(value));
     target.replaceChildren(...entries.slice(0,100).map(x=>{
@@ -2829,7 +2836,11 @@ state.pendingBuyAccountId = el("accountSelect").value;
   renderBuilderStrategies();
    populateBulkMarketSelect();
 
-  el("resetBuilderStrategy").addEventListener("click", resetBuilderForm);
+  const BUILDER_TRANSACTION_CUTOFF_KEY = "coopsite-builder-transactions-cutoff-v1";
+  el("resetBuilderStrategy").addEventListener("click", () => {
+    try { localStorage.setItem(BUILDER_TRANSACTION_CUTOFF_KEY, String(Date.now())); } catch {}
+    mirrorBuilderTransactions();
+  });
 
   el("startPaperMonitor").addEventListener("click", () => {
     state.paperMonitorActive = true;
