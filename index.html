@@ -1082,6 +1082,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     // Keep collected tick history across a WebSocket reconnect so the scanner
     // does not restart its 55-tick warm-up after a brief connection drop.
     const list=state.markets
+      .filter(m => m.underlying_symbol !== state.selected)
       .slice()
       .sort((a,b)=>{
         const an=String(a.underlying_symbol_name||a.underlying_symbol);
