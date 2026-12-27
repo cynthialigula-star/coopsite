@@ -590,7 +590,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     paperPendingOutcomes: [],
     paperOutcomeStats: { wins: 0, losses: 0, flat: 0 },
     candleSignal: null,
-    botEngine: { running:false, paused:false, phase:"idle", config:null, digits:[], digitKeys:[], lastTickKey:null, lastSignalKey:null, tickSequence:0, marketDigits:new Map(), marketDigitKeys:new Map(), marketLastTicks:new Map(), marketSignalKeys:new Map(), pendingMarket:null, proposalRequestId:null, proposalTimer:null, buyRequestId:null, buyTimer:null, contractId:null, trades:0, wins:0, losses:0, net:0, maxTrades:10, status:"Idle" },
+    botEngine: { running:false, paused:false, phase:"idle", config:null, digits:[], digitKeys:[], lastTickKey:null, lastSignalKey:null, tickSequence:0, marketDigits:new Map(), marketDigitKeys:new Map(), marketLastTicks:new Map(), marketSignalKeys:new Map(), pendingMarket:null, proposalRequestId:null, proposalTimer:null, buyRequestId:null, buyTimer:null, contractId:null, trades:0, wins:0, losses:0, consecutiveLosses:0, net:0, maxTrades:10, status:"Idle" },
     accountConnectionAttempt: 0,
     accountAttempts: new Map(),
     accountReconnectTimers: new Map(),
@@ -778,7 +778,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     entry.settledAt = Date.now();
     if (entry.botId && state.botEngine.config && entry.botId === state.botEngine.config.id) {
       const bot=state.botEngine; bot.trades+=1; bot.net=Math.round((bot.net+profit)*100)/100;
-      if(profit>0)bot.wins+=1; else if(profit<0)bot.losses+=1;
+      if(profit>0){bot.wins+=1;bot.consecutiveLosses=0;} else if(profit<0){bot.losses+=1;bot.consecutiveLosses+=1;}
       const stop=Number(bot.config.stopLoss||0),target=Number(bot.config.takeProfit||0);
       if(stop>0&&bot.net<=-stop)bot.status="Stop-loss warning reached · bot remains active by design";
       if(target>0&&bot.net>=target)bot.status="Take-profit target reached · bot remains active by design";
@@ -1125,7 +1125,8 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     const contractType=String(config.contractType||type);
     const barrier=Number(config.barrier??2);
     const lookback=Number(config.lookback||3);
-    const stopLoss=Number(config.stopLoss??5),takeProfit=Number(config.takeProfit??5);
+    const stopLoss=Number(config.stopLoss??5),takeProfit=Number(config.takeProfit??5),lossWarning=Number(config.lossWarning??3);
+    if(!Number.isInteger(lossWarning)||lossWarning<1||lossWarning>20){updateBotEngineUi("Consecutive-loss warning must be a whole number from 1 to 20.");return false;}
     if(!Number.isFinite(stopLoss)||stopLoss<0||stopLoss>10000||!Number.isFinite(takeProfit)||takeProfit<0||takeProfit>10000){updateBotEngineUi("Stop-loss and take-profit warning values must be between $0 and $10,000.");return false;}
     if(!Number.isFinite(stake)||stake<0.35||stake>10||!Number.isInteger(maxTrades)||maxTrades<1||maxTrades>50||
        !Number.isInteger(lookback)||lookback<1||lookback>10||
@@ -1138,8 +1139,8 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       updateBotEngineUi("This market is closed or suspended. Choose an open Synthetic Index.");
       return false;
     }
-    b.running=true;b.paused=false;b.phase="monitoring";b.config={...config,id:String(config.id||("bot-"+Date.now())),name:String(config.name||"CoopSite Bot"),accountId:el("accountSelect").value,markets,market,strategyType:type,contractType,stake,barrier,lookback,duration:Number(config.duration||(type==="CALL"||type==="PUT"?1:1)),durationUnit:config.durationUnit||(type==="CALL"||type==="PUT"?"m":"t"),stopLoss,takeProfit,currency:(el("accountSelect").selectedOptions[0]?.textContent.match(/·\s*([A-Z]{3})\s*$/)||[])[1]||"USD"};
-    b.digits=[];b.digitKeys=[];b.lastTickKey=null;b.lastSignalKey=null;b.tickSequence=0;b.marketDigits=new Map();b.marketDigitKeys=new Map();b.marketLastTicks=new Map();b.marketSignalKeys=new Map();markets.forEach(m=>{b.marketDigits.set(m,[]);b.marketDigitKeys.set(m,[]);});b.pendingMarket=null;b.proposalRequestId=null;clearTimeout(b.proposalTimer);b.proposalTimer=null;b.buyRequestId=null;clearTimeout(b.buyTimer);b.buyTimer=null;b.contractId=null;b.trades=0;b.wins=0;b.losses=0;b.net=0;b.maxTrades=maxTrades;b.status="Monitoring "+market+" · collecting entry data";
+    b.running=true;b.paused=false;b.phase="monitoring";b.config={...config,id:String(config.id||("bot-"+Date.now())),name:String(config.name||"CoopSite Bot"),accountId:el("accountSelect").value,markets,market,strategyType:type,contractType,stake,barrier,lookback,duration:Number(config.duration||(type==="CALL"||type==="PUT"?1:1)),durationUnit:config.durationUnit||(type==="CALL"||type==="PUT"?"m":"t"),stopLoss,takeProfit,lossWarning,currency:(el("accountSelect").selectedOptions[0]?.textContent.match(/·\s*([A-Z]{3})\s*$/)||[])[1]||"USD"};
+    b.digits=[];b.digitKeys=[];b.lastTickKey=null;b.lastSignalKey=null;b.tickSequence=0;b.marketDigits=new Map();b.marketDigitKeys=new Map();b.marketLastTicks=new Map();b.marketSignalKeys=new Map();markets.forEach(m=>{b.marketDigits.set(m,[]);b.marketDigitKeys.set(m,[]);});b.pendingMarket=null;b.proposalRequestId=null;clearTimeout(b.proposalTimer);b.proposalTimer=null;b.buyRequestId=null;clearTimeout(b.buyTimer);b.buyTimer=null;b.contractId=null;b.trades=0;b.wins=0;b.losses=0;b.consecutiveLosses=0;b.net=0;b.maxTrades=maxTrades;b.status="Monitoring "+market+" · collecting entry data";
     if(!markets.includes(state.selected))selectMarket(market);
     updateBotEngineUi();
     return true;
@@ -1250,7 +1251,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     if(b.trades>=b.maxTrades){b.running=false;b.phase="stopped";b.status="Trade limit reached";}
     else if(!b.running){b.phase="stopped";b.status="Stopped · existing position settled";}
     else {b.phase="monitoring";b.status="Settled · waiting for next distinct signal";}
-    if(b.losses>=3)b.status+=" · caution: 3 bot losses recorded";
+    if(b.consecutiveLosses>=Number(b.config.lossWarning||3))b.status+=" · caution: "+b.consecutiveLosses+" consecutive bot losses; bot remains active";
     if(Number(b.config.stopLoss)>0&&b.net<=-Number(b.config.stopLoss))b.status+=" · stop-loss warning reached; bot remains available";
     if(Number(b.config.takeProfit)>0&&b.net>=Number(b.config.takeProfit))b.status+=" · take-profit warning reached; bot remains available";
     updateBotEngineUi();
