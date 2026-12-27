@@ -234,6 +234,29 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
 .sidebar .nav-link.active{background:#10283c;border:0;border-bottom:2px solid #20d4e2;color:#fff}
 @media(max-width:900px){.sidebar{justify-content:flex-start}}
 
+
+/* CoopSite v2 workspaces */
+.coop-auth-gate{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 15%,#10314c,#020916 65%)}
+.coop-auth-card{width:min(100%,480px);padding:30px;border:1px solid #28516b;border-radius:20px;background:#07182a;box-shadow:0 24px 80px #0009;text-align:center}
+.coop-auth-mark{width:64px;height:64px;margin:0 auto 16px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(145deg,#1cc7d7,#08799d);color:#00121c;font-weight:900;font-size:21px}
+.coop-auth-card h1{color:#5bddec}.coop-auth-card p{color:#9ab2c7;line-height:1.65;font-size:13px}
+.coop-auth-actions{display:grid;gap:10px;margin-top:22px}.coop-auth-actions a{display:block;padding:14px;border-radius:10px;text-decoration:none;font-weight:800}
+.coop-auth-login{background:#17b9cb;color:#03121d}.coop-auth-signup{border:1px solid #31516a;color:#eaf7ff}
+.coop-account-chip{font-size:11px;color:#8fc5d8;text-decoration:none;border:1px solid #24465f;padding:7px 10px;border-radius:8px;margin-left:12px;white-space:nowrap}
+.coop-page{display:none!important}.coop-page.coop-page-active{display:block!important}
+.coop-dashboard-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:780px;margin:10px auto 35px}
+.coop-entry-card{padding:24px;border:1px solid #28516b;border-radius:16px;background:linear-gradient(145deg,#0d2942,#061526);color:#eaf7ff;text-decoration:none;min-height:150px}
+.coop-entry-card b{display:block;font-size:17px;margin:14px 0 8px}.coop-entry-card span{font-size:12px;color:#9db6c9;line-height:1.5}
+.coop-bot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.coop-bot-card{background:#081a2b;border:1px solid #24435c;border-radius:13px;padding:17px}
+.coop-bot-card h3{margin:0 0 9px;color:#5bddec}.coop-bot-card p,.coop-bot-card li{font-size:12px;line-height:1.55;color:#a9bfd0}
+.coop-bot-card ul{padding-left:18px}.coop-status{font-size:11px;color:#e9d27a;margin-top:12px}
+.coop-control-row{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.coop-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.coop-fields label{font-size:11px;color:#9db6c9;display:grid;gap:6px}.coop-fields input,.coop-fields select{width:100%;padding:11px;background:#061321;color:#edf7ff;border:1px solid #25415a;border-radius:8px}
+.coop-output{padding:14px;border:1px solid #28516b;border-radius:10px;background:#061321;margin-top:14px;font-size:12px;line-height:1.6;white-space:pre-wrap}
+@media(max-width:700px){.coop-bot-grid{grid-template-columns:1fr}.coop-dashboard-actions{gap:9px}.coop-entry-card{padding:15px;min-height:145px}.coop-fields{grid-template-columns:1fr}.coop-auth-card{padding:23px}}
+
 </style>
 </head>
 <body>
@@ -2513,5 +2536,80 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   showPage(pageMap[location.hash.slice(1)] || "dashboard",false);
 })();
 </script>
+
+<script id="coopsite-v2-workspaces">
+(() => {
+"use strict";
+const $=id=>document.getElementById(id);
+const main=document.querySelector("main"), nav=document.querySelector(".sidebar");
+if(!main||!nav)return;
+const auth=document.createElement("div");
+auth.className="coop-auth-gate";auth.id="coopAuthGate";
+auth.innerHTML='<div class="coop-auth-card"><div class="coop-auth-mark">CS</div><div class="eyebrow">YOUR DERIV TRADING WORKSPACE</div><h1>Welcome to CoopSite</h1><p>Connect your own Deriv account securely to access your trading workspaces. CoopSite never asks you to share your Deriv password.</p><div class="coop-auth-actions"><a class="coop-auth-login" href="/api/auth?action=start">Log in to official Deriv</a><a class="coop-auth-signup" href="https://signup.deriv.com/" target="_blank" rel="noopener">Create a Deriv account</a></div><p id="coopAuthMessage">Checking your secure Deriv connection…</p></div>';
+document.body.appendChild(auth);
+const accountLink=document.createElement("a");accountLink.className="coop-account-chip";accountLink.href="#account";accountLink.textContent="ACCOUNT / BALANCE";accountLink.addEventListener("click",e=>{e.preventDefault();show("account")});
+document.querySelector(".topbar .status")?.appendChild(accountLink);
+const pages=[
+["dashboard","overview","Dashboard","⌂"],
+["bot-builder","bot-builder","Bot Builder","⚙"],
+["free-bots","free-bots","Free Bots","◈"],
+["manual","demo-ticket","Manual Trader","☷"],
+["bulk","bulk-trader","Bulk Trader","⇶"],
+["analyzer","analyzer","Market Analyzer","⌕"],
+["signal-ai","signal-ai","Signal AI","✦"]
+];
+nav.innerHTML=pages.map(p=>'<a class="nav-link" href="#'+p[1]+'" data-coop-page="'+p[0]+'"><span class="nav-icon">'+p[3]+'</span>'+p[2]+'</a>').join("");
+const overview=$("overview"),dash=$("dashboard-home");
+overview.dataset.coopPage="dashboard";overview.classList.add("coop-page");
+dash.dataset.coopPage="dashboard";dash.classList.add("coop-page");
+dash.innerHTML='<div class="welcome-panel"><div class="welcome-kicker"><span class="welcome-dot"></span> COOPSITE / YOUR TRADING WORKSPACE</div><h2>Welcome to CoopSite</h2><div class="welcome-rule"><span></span></div><p>Choose where you want to work.</p></div><div class="coop-dashboard-actions"><a class="coop-entry-card" href="#demo-ticket"><span>01 / EXECUTE MANUALLY</span><b>Manual Trader →</b><span>Choose your market, contract, stake and duration, then review the quote before buying.</span></a><a class="coop-entry-card" href="#bot-builder"><span>02 / BUILD A STRATEGY</span><b>Bot Builder →</b><span>Configure markets, digit rules, stake, risk limits and strategy conditions.</span></a></div>';
+const addPage=(id,title,subtitle,content)=>{
+ let s=document.getElementById(id);if(!s){s=document.createElement("section");s.id=id;main.appendChild(s)}
+ s.className="coop-page";s.dataset.coopPage=id==="free-bots"?"free-bots":id==="bulk-trader"?"bulk":"signal-ai";
+ s.innerHTML='<div class="section-head"><h2>'+title+'</h2><span class="small">'+subtitle+'</span></div>'+content;return s;
+};
+addPage("free-bots","Free Bots","Independent strategy workspaces",
+'<div class="notice">Each bot has separate settings and status. These strategy profiles are ready for demo-engine integration; this page does not claim to send automated orders yet.</div><div class="coop-bot-grid">'+
+'<article class="coop-bot-card"><h3>Matches Bot</h3><p>Digit Matches · configurable prediction</p><ul><li>Choose one digit from 0–9.</li><li>Use recent digit frequency only as a descriptive filter, not a prediction guarantee.</li><li>Optional entry filter: require a configurable number of recent non-matching digits before considering a match.</li><li>One open contract per bot; no duplicate tick entries.</li></ul><label class="small">Prediction digit <select id="matchDigit" class="search">'+Array.from({length:10},(_,i)=>'<option>'+i+'</option>').join("")+'</select></label><label class="small" style="display:block;margin-top:9px">Non-match lookback <input id="matchLookback" class="search" type="number" min="1" max="10" value="3"></label><div class="coop-status" id="matchBotStatus">SETUP ONLY · Not executing trades</div><div class="coop-control-row"><button class="btn" type="button" data-bot="matches">Save settings</button></div></article>'+
+'<article class="coop-bot-card"><h3>Over 2 Bot</h3><p>Digit Over 2 · 1 tick</p><ul><li>Entry only when the last 3 consecutive digits are each 0, 1 or 2.</li><li>Prediction barrier fixed at 2.</li><li>One open contract at a time; ignore repeated tick windows.</li><li>Stake and profit/loss thresholds configurable in Bot Builder.</li></ul><div class="coop-status">STRATEGY PRESERVED · 3 digits ≤ 2</div><div class="coop-control-row"><button class="btn" type="button" id="openBuilderOver2">Configure in Bot Builder</button></div></article>'+
+'<article class="coop-bot-card"><h3>Rise &amp; Fall Bot</h3><p>1-minute completed-candle trend/pullback strategy</p><ul><li>Rise: EMA20 above EMA50 and both rising.</li><li>Price pulls back toward EMA20; bullish candle closes back above EMA20.</li><li>RSI(14) above 50.</li><li>Fall uses the inverse conditions; wait when any condition is missing.</li></ul><div class="coop-status">STRATEGY PRESERVED · EMA20/EMA50 + RSI14</div><div class="coop-control-row"><button class="btn" type="button" id="openAnalyzerRise">Open Market Analyzer</button></div></article></div>');
+addPage("bulk-trader","Bulk Trader","Signal-gated multi-order workspace",
+'<div class="notice">Bulk execution is not enabled in this build. This workspace prepares and validates a batch; it will not send orders until a tested demo execution engine is connected.</div><div class="card"><div class="coop-fields"><label>Market<select id="bulkMarket" class="search"><option>R_100</option><option>R_10</option><option>R_25</option><option>R_50</option><option>R_75</option><option>1HZ100V</option></select></label><label>Trade type<select id="bulkType" class="search"><option value="CALL">Rise</option><option value="PUT">Fall</option><option value="DIGITOVER">Over 2</option><option value="DIGITMATCH">Matches</option><option value="DIGITDIFF">Differs</option></select></label><label>Duration (ticks)<input id="bulkTicks" type="number" min="1" max="3000" value="1"></label><label>Stake (USD)<input id="bulkStake" type="number" min="0.35" step="0.01" value="0.50"></label><label>Number of trades<input id="bulkCount" type="number" min="1" max="20" value="3"></label></div><div class="coop-control-row"><button class="btn primary" id="bulkScan">Scan selected market</button><button class="btn" id="bulkStart" disabled>Start batch (demo engine pending)</button><button class="btn" id="bulkPause" disabled>Pause</button><button class="btn" id="bulkStop" disabled>Stop</button></div><div class="coop-output" id="bulkOutput" aria-live="polite">No scan performed. A valid signal must be present before a batch can be prepared.</div></div>');
+addPage("signal-ai","Signal AI","Transparent, rule-based signal analysis",
+'<div class="card"><div class="coop-fields"><label>Scan market<select id="signalMarket" class="search"><option>Selected live market</option><option>R_100</option><option>R_10</option><option>R_25</option><option>R_50</option><option>R_75</option></select></label><label>Trade type<select id="signalType" class="search"><option value="all">All available rule sets</option><option value="CALL">Rise</option><option value="PUT">Fall</option><option value="DIGITOVER">Over 2</option><option value="DIGITMATCH">Matches</option></select></label><label>Analysis horizon (ticks)<input id="signalTicks" type="number" min="1" max="10000" value="3000"></label></div><div class="coop-control-row"><button class="btn primary" id="runSignalAnalysis">Analyze</button></div><div class="coop-output" id="signalOutput" aria-live="polite">No analysis run yet. Signal confidence will reflect rule confluence, not a guaranteed probability of winning.</div></div>');
+const sections=[...main.querySelectorAll(":scope > section")];
+function show(page){
+ const valid=pages.some(p=>p[0]===page);if(!valid)page="dashboard";
+ sections.forEach(s=>{const on=s.dataset.coopPage===page;s.classList.toggle("coop-page-active",on);s.setAttribute("aria-hidden",on?"false":"true")});
+ nav.querySelectorAll(".nav-link").forEach(a=>{const on=a.dataset.coopPage===page;a.classList.toggle("active",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+ history.replaceState(null,"","#"+(pages.find(p=>p[0]===page)?.[1]||"overview"));window.scrollTo(0,0);
+}
+nav.addEventListener("click",e=>{const a=e.target.closest("[data-coop-page]");if(a){e.preventDefault();show(a.dataset.coopPage)}});
+window.addEventListener("hashchange",()=>{const hash=location.hash.slice(1);show(pages.find(p=>p[1]===hash)?.[0]||"dashboard")});
+$("openBuilderOver2")?.addEventListener("click",()=>show("bot-builder"));
+$("openAnalyzerRise")?.addEventListener("click",()=>show("analyzer"));
+document.querySelectorAll("[data-bot='matches']").forEach(b=>b.addEventListener("click",()=>{$("matchBotStatus").textContent="Settings saved on this device · prediction "+$("matchDigit").value+" · lookback "+$("matchLookback").value+". No order sent."}));
+$("bulkScan")?.addEventListener("click",()=>{$("bulkOutput").textContent="Scan request prepared for "+$("bulkMarket").value+". The live market feed and contract-specific signal checks must qualify before any batch can be sent. Automated execution remains disabled until the demo engine is tested."});
+$("runSignalAnalysis")?.addEventListener("click",()=>{
+ const sig=$("strategySignal")?.textContent||"WAIT",reason=$("strategyReason")?.textContent||"Analyzer data not available";
+ const ema20=$("ema20Trend")?.textContent||"Not available",ema50=$("ema50Trend")?.textContent||"Not available",rsi=$("rsiState")?.textContent||"Not available";
+ const ready=/RISE|FALL|BUY|SELL/i.test(sig)&&!/WAIT/i.test(sig);
+ const score=ready?70:0;
+ $("signalOutput").textContent="Market: "+($("detailName")?.textContent||$("signalMarket").value)+"\nRequested horizon: "+$("signalTicks").value+" ticks\nAnalyzer state: "+sig+"\nRule confluence score: "+score+"% (not a win probability)\nReason: "+reason+"\nEMA20: "+ema20+"\nEMA50: "+ema50+"\nRSI: "+rsi+"\nAction: "+(ready?"Review the setup manually; no trade was placed.":"WAIT — required conditions are missing or insufficient live data is available.");
+});
+const originalAccount=$("accountSelect");
+if(originalAccount){originalAccount.addEventListener("change",()=>{const opt=originalAccount.selectedOptions[0];if(opt)accountLink.textContent=opt.textContent.slice(0,28)+" · ACCOUNT"});}
+(async()=>{
+ try{
+  const r=await fetch("/api/auth?action=status",{credentials:"same-origin",cache:"no-store"});
+  const data=await r.json();
+  if(r.ok&&data.authenticated){auth.remove();const c=$("connectBtn");if(c){c.textContent="Deriv Account Connected";c.classList.add("success")}show("dashboard")}
+  else $("coopAuthMessage").textContent="Log in to continue. New users can create a Deriv account using the official link above.";
+ }catch{$("coopAuthMessage").textContent="Unable to verify the Deriv session. Please log in again."}
+})();
+show("dashboard");
+})();
+</script>
+
 </body>
 </html>
