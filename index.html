@@ -590,7 +590,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     paperPendingOutcomes: [],
     paperOutcomeStats: { wins: 0, losses: 0, flat: 0 },
     candleSignal: null,
-    botEngine: { running:false, paused:false, phase:"idle", config:null, digits:[], digitKeys:[], lastTickKey:null, lastSignalKey:null, tickSequence:0, proposalRequestId:null, buyRequestId:null, contractId:null, trades:0, wins:0, losses:0, net:0, maxTrades:10, status:"Idle" },
+    botEngine: { running:false, paused:false, phase:"idle", config:null, digits:[], digitKeys:[], lastTickKey:null, lastSignalKey:null, tickSequence:0, proposalRequestId:null, proposalTimer:null, buyRequestId:null, buyTimer:null, contractId:null, trades:0, wins:0, losses:0, net:0, maxTrades:10, status:"Idle" },
     accountConnectionAttempt: 0,
     accountAttempts: new Map(),
     accountReconnectTimers: new Map(),
@@ -1131,7 +1131,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
       return false;
     }
     b.running=true;b.paused=false;b.phase="monitoring";b.config={...config,id:String(config.id||("bot-"+Date.now())),name:String(config.name||"CoopSite Bot"),market,strategyType:type,contractType,stake,barrier,lookback,duration:Number(config.duration||(type==="CALL"||type==="PUT"?1:1)),durationUnit:config.durationUnit||(type==="CALL"||type==="PUT"?"m":"t"),currency:(el("accountSelect").selectedOptions[0]?.textContent.match(/·\s*([A-Z]{3})\s*$/)||[])[1]||"USD"};
-    b.digits=[];b.digitKeys=[];b.lastTickKey=null;b.lastSignalKey=null;b.tickSequence=0;b.proposalRequestId=null;b.buyRequestId=null;b.contractId=null;b.trades=0;b.wins=0;b.losses=0;b.net=0;b.maxTrades=maxTrades;b.status="Monitoring "+market+" · collecting entry data";
+    b.digits=[];b.digitKeys=[];b.lastTickKey=null;b.lastSignalKey=null;b.tickSequence=0;b.proposalRequestId=null;clearTimeout(b.proposalTimer);b.proposalTimer=null;b.buyRequestId=null;clearTimeout(b.buyTimer);b.buyTimer=null;b.contractId=null;b.trades=0;b.wins=0;b.losses=0;b.net=0;b.maxTrades=maxTrades;b.status="Monitoring "+market+" · collecting entry data";
     if(state.selected!==market)selectMarket(market);
     updateBotEngineUi();
     return true;
@@ -1145,7 +1145,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   function stopBotEngine() {
     const b=state.botEngine;
     b.running=false;b.paused=false;
-    if(b.proposalRequestId){b.proposalRequestId=null;}
+    if(b.proposalRequestId){b.proposalRequestId=null;clearTimeout(b.proposalTimer);b.proposalTimer=null;}
     b.status=b.contractId||b.buyRequestId?"Stopped for new entries · tracking existing demo purchase":"Stopped";
     b.phase="stopped";
     updateBotEngineUi();
@@ -1200,14 +1200,14 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     const b=state.botEngine,c=b.config,ws=state.accountWs;
     if(!b.running||b.paused||!botAccountReady()||!ws||ws.readyState!==WebSocket.OPEN)return;
     const digit=["DIGITOVER","DIGITUNDER","DIGITMATCH","DIGITDIFF"].includes(direction);
-    const reqId=++state.requestId+7000;b.proposalRequestId=reqId;b.phase="quoting";b.status="Qualifying signal · requesting Deriv demo quote";updateBotEngineUi();
+    const reqId=++state.requestId+7000;b.proposalRequestId=reqId;b.phase="quoting";b.status="Qualifying signal · requesting Deriv demo quote";updateBotEngineUi();clearTimeout(b.proposalTimer);b.proposalTimer=setTimeout(()=>{if(b.proposalRequestId===reqId){b.proposalRequestId=null;b.phase="monitoring";b.status="Quote timed out · waiting for a new qualifying tick";updateBotEngineUi();}},12000);
     const request={proposal:1,amount:c.stake,basis:"stake",contract_type:direction,currency:c.currency,duration:c.duration,duration_unit:c.durationUnit,underlying_symbol:c.market,req_id:reqId};
     if(digit)request.barrier=String(c.barrier??2);
     try{ws.send(JSON.stringify(request));}catch(error){b.proposalRequestId=null;b.phase="monitoring";b.status="Quote request failed: "+error.message;updateBotEngineUi();}
   }
   function handleBotProposal(message,accountId) {
     const b=state.botEngine;if(!b.proposalRequestId||message.req_id!==b.proposalRequestId)return false;
-    b.proposalRequestId=null;
+    clearTimeout(b.proposalTimer);b.proposalTimer=null;b.proposalRequestId=null;
     if(!b.running||b.paused){b.phase="monitoring";b.status="Bot paused before quote completed";updateBotEngineUi();return true;}
     const p=message.proposal||{},ask=Number(p.ask_price),ws=state.accountWs;
     if(!p.id||!Number.isFinite(ask)||ask<=0||!ws||ws.readyState!==WebSocket.OPEN||!botAccountReady()){
@@ -1216,7 +1216,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     const buyReq=++state.requestId+8000;b.buyRequestId=buyReq;b.phase="buying";b.status="Sending one demo purchase · "+b.config.market;
     state.pendingBuyAccountId=accountId;state.pendingJournalEntry={time:Date.now(),market:b.config.market,direction:p.contract_type||b.config.contractType,stake:b.config.stake,currency:p.currency||b.config.currency,entryPrice:p.spot!=null?String(p.spot):null,exitPrice:null,botId:b.config.id,botName:b.config.name};
     state.tradeInFlight=true;state.buyRequestId=buyReq;updateBotEngineUi();
-    try{ws.send(JSON.stringify({buy:p.id,price:ask,req_id:buyReq}));}
+    try{ws.send(JSON.stringify({buy:p.id,price:ask,req_id:buyReq}));b.buyTimer=setTimeout(()=>{if(b.buyRequestId===buyReq){b.running=false;b.phase="unknown";b.status="Purchase status unknown · do not retry; verify Deriv open positions";updateBotEngineUi();}},12000);}
     catch(error){state.buyRequestId=null;state.tradeInFlight=false;state.pendingJournalEntry=null;b.buyRequestId=null;b.phase="monitoring";b.status="Demo purchase send failed: "+error.message;updateBotEngineUi();}
     return true;
   }
@@ -1343,6 +1343,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
   }
 
   function selectMarket(symbol) {
+    if(state.botEngine?.running&&state.botEngine.config?.market!==symbol){showError("Stop the running bot before changing its market.");return;}
     const market = state.markets.find(m => m.underlying_symbol === symbol);
     if (!market) return;
 
@@ -1920,7 +1921,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.error) {
-          if (selectedType === "demo" && message.req_id === state.botEngine.proposalRequestId) { state.botEngine.proposalRequestId=null; state.botEngine.phase="monitoring"; state.botEngine.status="Deriv quote rejected: "+(message.error.message||"unknown error"); updateBotEngineUi(); return; }
+          if (selectedType === "demo" && message.req_id === state.botEngine.proposalRequestId) { clearTimeout(state.botEngine.proposalTimer);state.botEngine.proposalTimer=null;state.botEngine.proposalRequestId=null; state.botEngine.phase="monitoring"; state.botEngine.status="Deriv quote rejected: "+(message.error.message||"unknown error"); updateBotEngineUi(); return; }
           if (selectedType === "demo" && message.req_id === state.botEngine.buyRequestId) handleBotBuyError(message);
           if (selectedType === "demo" && message.req_id === state.portfolioRequestId) {
             state.demoPortfolioReady = false;
