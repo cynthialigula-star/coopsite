@@ -628,6 +628,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
     demoPortfolioReady: false,
     activeContractId: null,
     openContractIds: new Set(),
+    journalRecoveryContractIds: new Set(),
     buyRequestId: null,
     contractRequestId: null,
     portfolioRequestId: null,
@@ -2166,6 +2167,25 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
           } else {
             el("tradeStatus").textContent = "No open contracts found on the selected account.";
           }
+          // Re-check saved PENDING journal rows against Deriv so old settled results can be restored.
+          const openIds = new Set(portfolioIds);
+          const recoveryIds = state.journalEntries
+            .filter(x => String(x.status || "").toUpperCase() === "PENDING" &&
+              (x.profit === null || x.profit === undefined || x.profit === "") &&
+              Number.isSafeInteger(Number(x.contractId)) && Number(x.contractId) > 0 &&
+              !openIds.has(Number(x.contractId)))
+            .slice(0, 30)
+            .map(x => Number(x.contractId));
+          recoveryIds.forEach(contractId => {
+            state.journalRecoveryContractIds.add(contractId);
+            const recoveryRequestId = ++state.requestId + 5000;
+            ws.send(JSON.stringify({
+              proposal_open_contract: 1,
+              contract_id: contractId,
+              subscribe: 0,
+              req_id: recoveryRequestId
+            }));
+          });
           state.demoPortfolioReady = true;
           updateTicketReady();
           return;
@@ -2200,7 +2220,8 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
         if (selectedType === "demo" && message.msg_type === "proposal_open_contract" && message.proposal_open_contract) {
           const contract = message.proposal_open_contract;
           const contractId = Number(contract.contract_id);
-          if (!state.openContractIds.has(contractId)) return;
+          const recoveryOnly = state.journalRecoveryContractIds.has(contractId);
+          if (!state.openContractIds.has(contractId) && !recoveryOnly) return;
           const profit = Number(contract.profit);
           const status = String(contract.status || (contract.is_sold ? "sold" : "open")).toLowerCase();
           const resultText = selectedType.toUpperCase() + " contract #" + contract.contract_id + " · " + status +
@@ -2208,6 +2229,7 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
           el("tradeStatus").textContent = resultText;
           if (contract.is_sold || contract.is_expired || status === "won" || status === "lost" || status === "sold" || status === "expired") {
             recordSettledTrade(contract, accountId);
+            state.journalRecoveryContractIds.delete(contractId);
             if (message.subscription && message.subscription.id) {
               try { ws.send(JSON.stringify({ forget: message.subscription.id, req_id: ++state.requestId })); } catch {}
             }
@@ -2219,6 +2241,9 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
               ? " · Other open positions remain; purchases are locked."
               : " · All tracked positions settled. You may request another quote.");
             updateTicketReady();
+          } else if (recoveryOnly) {
+            // A historical contract that Deriv still reports as open is not a settled result.
+            state.journalRecoveryContractIds.delete(contractId);
           }
           return;
         }
