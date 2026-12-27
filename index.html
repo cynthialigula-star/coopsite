@@ -242,7 +242,7 @@ main #overview[data-coop-page="dashboard"].coop-page-hidden,main #dashboard-home
 .coop-auth-card h1{color:#5bddec}.coop-auth-card p{color:#9ab2c7;line-height:1.65;font-size:13px}
 .coop-auth-actions{display:grid;gap:10px;margin-top:22px}.coop-auth-actions a{display:block;padding:14px;border-radius:10px;text-decoration:none;font-weight:800}
 .coop-auth-login{background:#17b9cb;color:#03121d}.coop-auth-signup{border:1px solid #31516a;color:#eaf7ff}
-.coop-account-chip{font-size:11px;color:#8fc5d8;text-decoration:none;border:1px solid #24465f;padding:7px 10px;border-radius:8px;margin-left:12px;white-space:nowrap}
+.coop-account-chip{font-size:11px;color:#dff8ff;text-decoration:none;border:1px solid #24465f;padding:7px 10px;border-radius:8px;margin-left:12px;white-space:nowrap;background:#0a1d30;font-weight:800;letter-spacing:.2px}.coop-account-chip .account-kind{color:#22d3df}.coop-account-chip .account-value{color:#f3fbff;font-variant-numeric:tabular-nums}.coop-account-chip.real{border-color:#8c6630}.coop-account-chip.real .account-kind{color:#e8bd65}@media(max-width:600px){.coop-account-chip{font-size:9px;padding:6px 7px;margin-left:5px}.topbar .status{gap:5px}}
 .coop-page{display:none!important}.coop-page.coop-page-active{display:block!important}
 .coop-dashboard-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:780px;margin:10px auto 35px}
 .coop-entry-card{padding:24px;border:1px solid #28516b;border-radius:16px;background:linear-gradient(145deg,#0d2942,#061526);color:#eaf7ff;text-decoration:none;min-height:150px}
@@ -1791,7 +1791,7 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
       el("balanceConnectBtn").disabled = !["demo", "real"].includes(String(selected.account_type).toLowerCase());
       status.textContent = usable.length + " account(s) retrieved securely from Deriv.";
       showSelectedAccount();
-      select.onchange = () => { showSelectedAccount(); if (String(select.selectedOptions[0]?.textContent || "").toLowerCase().startsWith("demo")) loadTradeJournal(select.value); };
+      select.onchange = () => { showSelectedAccount(); const selectedLabel=String(select.selectedOptions[0]?.textContent||"").toLowerCase(); if(selectedLabel.startsWith("demo")) loadTradeJournal(select.value); if(["demo","real"].includes(selectedLabel.split(" · ")[0])) connectDemoBalance(select.value); };
       const real = usable.find(account => String(account.account_type).toLowerCase() === "real");
       if (demo) connectDemoBalance(demo.account_id);
       // Real accounts stay disconnected by default during demo-first verification.
@@ -2149,8 +2149,10 @@ function populateBulkMarketSelect(){const select=el("bulkMarket");if(!select)ret
           const amount = Number(message.balance.balance);
           const currency = message.balance.currency || "USD";
           if (Number.isFinite(amount) && el("accountSelect").value === accountId) {
-            el("accountBalance").textContent = new Intl.NumberFormat(undefined, {style:"currency",currency}).format(amount);
+            const formattedBalance = new Intl.NumberFormat(undefined, {style:"currency",currency}).format(amount);
+            el("accountBalance").textContent = formattedBalance;
             el("balanceStatus").textContent = selectedType.toUpperCase() + " balance · " + (message.balance.loginid || accountId);
+            window.dispatchEvent(new CustomEvent("coopsite-account-balance",{detail:{accountId,type:selectedType.toUpperCase(),amount,currency,formatted:formattedBalance}}));
           }
           if (message.subscription && message.subscription.id) state.balanceSubscription = message.subscription.id;
         }
@@ -2767,7 +2769,9 @@ const auth=document.createElement("div");
 auth.className="coop-auth-gate";auth.id="coopAuthGate";
 auth.innerHTML='<div class="coop-auth-card"><div class="coop-auth-mark">CS</div><div class="eyebrow">YOUR DERIV TRADING WORKSPACE</div><h1>Welcome to CoopSite</h1><p>Connect your own Deriv account securely to access your trading workspaces. CoopSite never asks you to share your Deriv password.</p><div class="coop-auth-actions"><a class="coop-auth-login" href="/api/auth?action=start">Log in to official Deriv</a><a class="coop-auth-signup" href="https://signup.deriv.com/" target="_blank" rel="noopener">Create a Deriv account</a></div><p id="coopAuthMessage">Checking your secure Deriv connection…</p></div>';
 document.body.appendChild(auth);
-const accountLink=document.createElement("a");accountLink.className="coop-account-chip";accountLink.href="#account";accountLink.textContent="ACCOUNT / BALANCE";accountLink.addEventListener("click",e=>{e.preventDefault();show("manual");document.getElementById("account")?.scrollIntoView({behavior:"smooth",block:"start"})});
+const accountLink=document.createElement("a");accountLink.className="coop-account-chip";accountLink.href="#account";accountLink.innerHTML='<span class="account-kind">ACCOUNT</span> · <span class="account-value">Waiting for balance</span>';accountLink.setAttribute("aria-live","polite");accountLink.addEventListener("click",e=>{e.preventDefault();show("manual");document.getElementById("account")?.scrollIntoView({behavior:"smooth",block:"start"})});
+const updateTopbarAccount=(type,formatted)=>{const kind=type==="REAL"?"REAL":"DEMO";accountLink.classList.toggle("real",kind==="REAL");accountLink.classList.toggle("demo",kind==="DEMO");accountLink.querySelector(".account-kind").textContent=kind==="REAL"?"REAL ACCOUNT":"DEMO ACCOUNT";accountLink.querySelector(".account-value").textContent=formatted||"Loading balance…";};
+window.addEventListener("coopsite-account-balance",event=>{const d=event.detail||{};if(d.accountId===$("accountSelect")?.value)updateTopbarAccount(d.type,d.formatted);});
 document.querySelector(".topbar .status")?.appendChild(accountLink);
 const pages=[
 ["dashboard","overview","Dashboard","⌂"],
@@ -2827,7 +2831,7 @@ $("runSignalAnalysis")?.addEventListener("click",()=>{
 });
 const originalAccount=$("accountSelect");
  window.addEventListener("coopsite-authenticated",()=>{auth.remove();show("dashboard")});
-if(originalAccount){originalAccount.addEventListener("change",()=>{const opt=originalAccount.selectedOptions[0];if(opt)accountLink.textContent=opt.textContent.slice(0,28)+" · ACCOUNT"});}
+if(originalAccount){originalAccount.addEventListener("change",()=>{const opt=originalAccount.selectedOptions[0];if(opt){const type=opt.textContent.toLowerCase().split(" · ")[0];updateTopbarAccount(type==="real"?"REAL":"DEMO","Loading balance…");}});}
 (async()=>{
  try{
   const r=await fetch("/api/auth?action=status",{credentials:"same-origin",cache:"no-store"});
